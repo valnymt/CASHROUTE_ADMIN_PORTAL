@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { IconSparkle } from '@/components/icons'
 import MapPinPicker from '@/components/MapPinPicker'
 import { Badge, Button, Input, Modal, StatusBadge } from '@/components/ui'
 import { Combobox, type ComboOption } from '@/components/ui/Combobox'
@@ -326,7 +325,7 @@ export default function BranchForm({ branch, onClose }: { branch: Branch | null;
         />
 
         <p className="flex items-center gap-1.5 text-[14px] font-bold text-violet">
-          <IconSparkle className="size-3.5" /> Handover contact (OTP delivery)
+          Handover contact (OTP delivery)
         </p>
         <div className="grid gap-4 sm:grid-cols-3">
           <Input label="Contact name" placeholder="Full name" value={form.contactName} onChange={(e) => set('contactName', e.target.value)} error={errors.contactName} required />

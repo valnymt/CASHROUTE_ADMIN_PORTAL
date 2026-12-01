@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { IconArrowLeft, IconSparkle } from '@/components/icons'
+import { IconArrowLeft, } from '@/components/icons'
 import RequestTimeline from '@/components/RequestTimeline'
 import { Avatar, Badge, Button, Card, Drawer, ErrorBlock, KeyValue, LoadingBlock, Modal, StatusBadge, Textarea } from '@/components/ui'
 import { cn } from '@/lib/cn'
@@ -208,7 +208,7 @@ export default function RequestDetail() {
           <Card
             title={
               <span className="flex items-center gap-1.5">
-                <IconSparkle className="size-3.5 text-violet" /> Timeline
+                Timeline
               </span>
             }
           >

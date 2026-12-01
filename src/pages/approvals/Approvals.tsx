@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { IconSparkle } from '@/components/icons'
 import { Badge, ErrorBlock, FilterDropdown, LoadingBlock, PageHeader, SearchInput, StatusBadge } from '@/components/ui'
 import { DataTable, RowLink } from '@/components/ui/DataTable'
 import { fmtAge, fmtDay, fmtMoney } from '@/lib/format'
@@ -173,9 +172,6 @@ export default function Approvals() {
           )}
         />
       )}
-      <p className="flex items-center gap-1.5 text-[11px] text-ink-60">
-        <IconSparkle className="size-3 text-violet" /> Highlighted row = created by you (Maker-Checker guard applies).
-      </p>
     </>
   )
 }

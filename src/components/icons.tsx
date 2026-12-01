@@ -100,11 +100,7 @@ export const IconArrowLeft = (p: P) => (
     <path d="M19 12H5M11 6l-6 6 6 6" />
   </svg>
 )
-export const IconSparkle = (p: P) => (
-  <svg {...base({ ...p, fill: 'currentColor', stroke: 'none' })}>
-    <path d="M12 2.5c.5 4.6 2.9 7 7.5 7.5-4.6.5-7 2.9-7.5 7.5-.5-4.6-2.9-7-7.5-7.5 4.6-.5 7-2.9 7.5-7.5Z" />
-  </svg>
-)
+
 export const IconAlert = (p: P) => (
   <svg {...base(p)}>
     <path d="M12 4 2.8 19.5h18.4L12 4Z" />

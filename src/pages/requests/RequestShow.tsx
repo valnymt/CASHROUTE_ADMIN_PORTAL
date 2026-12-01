@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { IconArrowLeft, IconSparkle } from '@/components/icons'
+import { IconArrowLeft, } from '@/components/icons'
 import RequestTimeline from '@/components/RequestTimeline'
 import { Button, Card, ErrorBlock, KeyValue, LoadingBlock, Modal, StatusBadge, Textarea } from '@/components/ui'
 import { fmtDate, fmtDateTime, fmtMoney } from '@/lib/format'
@@ -96,13 +96,7 @@ export default function RequestShow() {
           )}
         </Card>
 
-        <Card
-          title={
-            <span className="flex items-center gap-1.5">
-              <IconSparkle className="size-3.5 text-violet" /> Timeline
-            </span>
-          }
-        >
+        <Card title="Timeline">
           <RequestTimeline request={r} />
         </Card>
       </div>
