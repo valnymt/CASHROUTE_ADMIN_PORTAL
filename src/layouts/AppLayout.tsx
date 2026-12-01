@@ -112,7 +112,7 @@ export default function AppLayout() {
     }
   }
 
-  document.title = `${title} · CashRoute HQ Admin`
+  document.title = `${title} · CashRoute HQ Operation`
 
   return (
     <IdleTimeoutProvider>

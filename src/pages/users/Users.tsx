@@ -190,11 +190,12 @@ function UserForm({
 
     const validationErrors: Record<string, string> = {}
 
-    //Employee ID start with U- followed by a number not existed in the db
+    // Employee ID must start with U- followed by numbers.
     if (!employeeId.trim()) {
-      validationErrors.id = 'Please enter an Employee ID.'
+      validationErrors.employee_id = 'Please enter an Employee ID.'
     } else if (!/^U-\d+$/.test(employeeId.trim())) {
-      validationErrors.id = 'Employee ID must start with U- followed by numbers (e.g. U-003).'
+      validationErrors.employee_id =
+        'Employee ID must start with U- followed by numbers (e.g. U-003).'
     }
 
     if (needsPassword) {
@@ -300,7 +301,10 @@ function UserForm({
           <Input label="Full name" placeholder="e.g. Amy Tan" value={form.name} onChange={(e) => set('name', e.target.value)} error={errors.name} required />
           {/* <Input label="Employee ID" placeholder="e.g. U-1234" value={employeeId} disabled hint={user ? undefined : 'Assigned automatically — this is the ID the new user will get'} />
            */}
-          <Input label="Employee ID" placeholder="e.g. U-003" value={employeeId}
+          <Input
+            label="Employee ID"
+            placeholder="e.g. U-003"
+            value={employeeId}
             onChange={(e) => {
               setEmployeeId(e.target.value.toUpperCase())
               setErrors((prev) => {

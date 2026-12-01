@@ -121,6 +121,9 @@
     color: var(--color-ink);
     background: linear-gradient(148deg, #fbf9ff 0%, #eff4ff 100%) fixed;
     -webkit-font-smoothing: antialiased;
+    /* Prevent accidental text selection and caret on dashboard areas */
+    user-select: none;
+    -webkit-user-select: none;
   }
 
   button:not(:disabled),
@@ -179,18 +182,22 @@
     width: 5px;
     height: 5px;
   }
+
   .sidebar-scroll::-webkit-scrollbar-track {
     background: transparent;
     margin: 6px 0;
   }
+
   .sidebar-scroll::-webkit-scrollbar-thumb {
     background: rgba(114, 28, 184, 0.22);
     border: 0;
     border-radius: 999px;
   }
+
   .sidebar-scroll::-webkit-scrollbar-thumb:hover {
     background: rgba(114, 28, 184, 0.4);
   }
+
   .sidebar-scroll {
     scrollbar-color: rgba(114, 28, 184, 0.22) transparent;
   }

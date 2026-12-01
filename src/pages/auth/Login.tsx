@@ -35,7 +35,7 @@ export default function Login() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [locked, setLocked] = useState(false)
 
-  document.title = 'Sign in · CashRoute HQ Admin'
+  document.title = 'Sign in · CashRoute HQ Operation'
   if (user && !busy) {
     return <Navigate to={getDefaultRoute(user.role)} replace />
   }
