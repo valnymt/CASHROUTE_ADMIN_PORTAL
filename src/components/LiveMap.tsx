@@ -44,6 +44,8 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
     const mapRef = useRef<maplibregl.Map | null>(null)
     const markersRef = useRef<maplibregl.Marker[]>([])
     const vehicleMarkersRef = useRef(new Map<string, maplibregl.Marker>())
+    const animationFramesRef = useRef(new Map<string, number>())
+    const cameraFocusRef = useRef<string | null>(null)
 
     // Create the map once.
     useEffect(() => {
@@ -77,6 +79,11 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
         map.addControl(new maplibregl.NavigationControl(), 'top-right')
 
         return () => {
+            animationFramesRef.current.forEach((frame) => {
+                cancelAnimationFrame(frame)
+            })
+
+            animationFramesRef.current.clear()
 
             vehicleMarkersRef.current.forEach((marker) => marker.remove())
             vehicleMarkersRef.current.clear()
@@ -86,12 +93,12 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
         }
     }, [])
 
-    // Place vehicle markers at the latest coordinates sent by the device.
+    // Place vehicle markers and animate them between GPS updates.
     useEffect(() => {
         const map = mapRef.current
         if (!map) return
 
-        const validTrips = (Array.isArray(trips) ? trips : []).filter(
+        const validTrips = trips.filter(
             (trip) =>
                 trip.currentLatitude != null &&
                 trip.currentLongitude != null &&
@@ -101,9 +108,16 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
 
         const activeIds = new Set(validTrips.map((trip) => trip.id))
 
-        // Remove markers for trips no longer returned by the API.
+        // Remove markers and animations for trips no longer returned.
         for (const [id, marker] of vehicleMarkersRef.current) {
             if (!activeIds.has(id)) {
+                const frame = animationFramesRef.current.get(id)
+
+                if (frame != null) {
+                    cancelAnimationFrame(frame)
+                    animationFramesRef.current.delete(id)
+                }
+
                 marker.remove()
                 vehicleMarkersRef.current.delete(id)
             }
@@ -117,6 +131,7 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
 
             let marker = vehicleMarkersRef.current.get(trip.id)
 
+            // Create the marker at its first GPS position.
             if (!marker) {
                 marker = new maplibregl.Marker({ color: '#7c3aed' })
                     .setLngLat(target)
@@ -131,9 +146,54 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
                 return
             }
 
-            marker.setLngLat(target)
+            // Stop the previous animation if a newer GPS update arrives.
+            const previousFrame = animationFramesRef.current.get(trip.id)
+
+            if (previousFrame != null) {
+                cancelAnimationFrame(previousFrame)
+            }
+
+            const current = marker.getLngLat()
+
+            const start: [number, number] = [
+                current.lng,
+                current.lat,
+            ]
+
+            // No movement required.
+            if (start[0] === target[0] && start[1] === target[1]) {
+                animationFramesRef.current.delete(trip.id)
+                return
+            }
+
+            const duration = 2700
+            const startTime = performance.now()
+
+            const animate = (now: number) => {
+                const progress = Math.min(
+                    (now - startTime) / duration,
+                    1,
+                )
+
+                // Smooth ease-in/ease-out interpolation.
+                const eased = progress * progress * (3 - 2 * progress)
+
+                const lng = start[0] + (target[0] - start[0]) * eased
+                const lat = start[1] + (target[1] - start[1]) * eased
+
+                marker!.setLngLat([lng, lat])
+
+                if (progress < 1) {
+                    const frame = requestAnimationFrame(animate)
+                    animationFramesRef.current.set(trip.id, frame)
+                } else {
+                    animationFramesRef.current.delete(trip.id)
+                }
+            }
+
+            const frame = requestAnimationFrame(animate)
+            animationFramesRef.current.set(trip.id, frame)
         })
-        // Do not call fitBounds() or flyTo() here.
     }, [trips])
     const pickupLat = selectedTrip?.pickup?.latitude
     const pickupLng = selectedTrip?.pickup?.longitude
@@ -190,13 +250,95 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
             markersRef.current = []
         }
     }, [selectedTripId, pickupLat, pickupLng, dropoffLat, dropoffLng])
+
+    // Focus the camera on the selected trip.
+    const currentLat = selectedTrip?.currentLatitude
+    const currentLng = selectedTrip?.currentLongitude
+
     useEffect(() => {
         const map = mapRef.current
-        if (!map || !selectedTripId || pickupLng == null || pickupLat == null || dropoffLng == null || dropoffLat == null) return
-        const points = [pickupLng, pickupLat, dropoffLng, dropoffLat].map(Number)
-        if (!points.every(Number.isFinite)) return
-        map.fitBounds([[points[0], points[1]], [points[2], points[3]]], { padding: 80, maxZoom: 14 })
-    }, [selectedTripId, pickupLng, pickupLat, dropoffLng, dropoffLat])
+
+        if (!map || !selectedTripId) {
+            cameraFocusRef.current = null
+            return
+        }
+
+        const points: [number, number][] = []
+
+        // Current vehicle location
+        if (
+            currentLat != null &&
+            currentLng != null &&
+            Number.isFinite(Number(currentLat)) &&
+            Number.isFinite(Number(currentLng))
+        ) {
+            points.push([Number(currentLng), Number(currentLat)])
+        }
+
+        // Pickup location
+        if (
+            pickupLat != null &&
+            pickupLng != null &&
+            Number.isFinite(Number(pickupLat)) &&
+            Number.isFinite(Number(pickupLng))
+        ) {
+            points.push([Number(pickupLng), Number(pickupLat)])
+        }
+
+        // Dropoff location
+        if (
+            dropoffLat != null &&
+            dropoffLng != null &&
+            Number.isFinite(Number(dropoffLat)) &&
+            Number.isFinite(Number(dropoffLng))
+        ) {
+            points.push([Number(dropoffLng), Number(dropoffLat)])
+        }
+
+        if (points.length === 0) return
+
+        // Only refit when the selected trip changes
+        const focusKey = `${selectedTripId}`
+
+        if (cameraFocusRef.current === focusKey) return
+
+        const focusCamera = () => {
+            if (points.length === 1) {
+                map.easeTo({
+                    center: points[0],
+                    zoom: 16,
+                    duration: 1000,
+                    essential: true,
+                })
+            } else {
+                const bounds = new maplibregl.LngLatBounds()
+
+                points.forEach(point => bounds.extend(point))
+
+                map.fitBounds(bounds, {
+                    padding: {
+                        top: 80,
+                        bottom: 80,
+                        left: 80,
+                        right: 80,
+                    },
+                    maxZoom: 16,
+                    duration: 1000,
+                })
+            }
+
+            cameraFocusRef.current = focusKey
+        }
+
+        if (map.loaded()) {
+            focusCamera()
+        } else {
+            map.once('load', focusCamera)
+            return () => {
+                map.off('load', focusCamera)
+            }
+        }
+    }, [selectedTripId, currentLat, currentLng, pickupLat, pickupLng, dropoffLat, dropoffLng,])
 
     useEffect(() => {
         const map = mapRef.current

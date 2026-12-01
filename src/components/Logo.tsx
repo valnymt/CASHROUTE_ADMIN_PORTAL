@@ -9,7 +9,7 @@ export default function Logo({ compact = false }: { compact?: boolean }) {
       {!compact && (
         <div className="leading-tight font-bold">
           <p className="text-[22px] text-ink">CashRoute</p>
-          <p className="text-[10px] text-violet">HQ ADMIN</p>
+          <p className="text-[10px] text-violet">HQ Operations</p>
         </div>
       )}
     </div>
