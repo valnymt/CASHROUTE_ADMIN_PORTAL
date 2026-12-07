@@ -123,3 +123,12 @@ export const IconLogout = (p: P) => (
     <path d="M14 4.5H6.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1H14M10 12h10M16.5 8.5 20 12l-3.5 3.5" />
   </svg>
 )
+
+export const IconMapPin = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 11.8-5.1" />
+    <path d="M19 9.5c0 4.5-7 11.5-7 11.5" />
+    <path d="m3 3 18 18" />
+    <path d="M9.5 9.5a2.5 2.5 0 0 0 3 3" />
+  </svg>
+)

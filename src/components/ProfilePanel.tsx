@@ -78,12 +78,11 @@ export default function ProfilePanel({ open, onClose }: { open: boolean; onClose
       footer={
         mode === 'details' ? (
           <>
-            <Button variant="ghost" onClick={close}>Close</Button>
             <Button onClick={() => setMode('password')}>Change password</Button>
           </>
         ) : (
           <>
-            <Button variant="ghost" onClick={() => setMode('details')}>← Back</Button>
+            <Button onClick={() => setMode('details')}>← Back</Button>
             <Button onClick={submit} loading={busy}>Save password</Button>
           </>
         )

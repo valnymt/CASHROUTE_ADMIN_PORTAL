@@ -61,7 +61,7 @@ export default function LiveMonitoring() {
             </p>
           </div>
           <FilterDropdown label="Map filter" value={filter} onChange={setFilter} defaultValue="all" options={[
-            { value: 'all', label: 'All · ' + liveTrips.length },
+            { value: 'all', label: 'All · ' + activeTrips.length },
             { value: 'transit', label: 'In Transit · ' + (activeTrips.length - staleCount) },
             { value: 'stale', label: 'Stale GPS · ' + staleCount },
           ]} />

@@ -37,9 +37,9 @@ export default function Sidebar({ onNavigate, onClose }: { onNavigate?: () => vo
   const isChecker = user?.role === 'Checker'
   const isMaker = user?.role === 'Maker'
 
-  const onRoad = requests?.filter((r) => r.status === 'In Transit' || r.status === 'Assigned').length
+  const onRoad = requests?.filter((r) => r.status === 'In Transit').length
   const scope = branches ? branchScope(user, branches) : null
-  const toReview = requests?.filter((r) => r.status === (isSuperAdmin ? 'Approved' : 'Pending') && (r.createdBy !== user?.id) && (!scope || r.branchId === scope)).length
+  const toReview = requests?.filter((r) => r.status === 'Pending' && (r.createdBy !== user?.id) && (!scope || r.branchId === scope)).length
 
   const live: NavItem = { to: '/live', label: 'Live Monitoring', Icon: IconPin, count: onRoad, countTone: 'lime' }
   const newRequest: NavItem = { to: '/requests/new', label: 'New Cash Request', Icon: IconPlus }
@@ -160,7 +160,7 @@ export default function Sidebar({ onNavigate, onClose }: { onNavigate?: () => vo
         <button
           type="button"
           onClick={onLogout}
-          className="mt-3 w-full shrink-0 rounded-[22px] border border-white/95 bg-white/60 px-3 py-2.5 text-[13px] font-semibold text-ink-60 transition hover:bg-white hover:text-ink"
+          className="mt-3 w-full shrink-0 rounded-[22px] border border-white/95 bg-white/60 px-3 py-2.5 text-[13px] font-semibold text-ink-60 transition-all duration-200 hover:border-danger/30 hover:bg-danger-12 hover:text-danger hover:shadow-[0_3px_10px_rgba(229,72,77,0.12)]"
         >
           Log out
         </button>

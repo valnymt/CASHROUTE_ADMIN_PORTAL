@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { IconSparkle } from '@/components/icons'
 import { Badge, Card, ErrorBlock, FilterDropdown, KeyValue, LoadingBlock, Modal, PageHeader, SearchInput, statusTone } from '@/components/ui'
 import { DataTable } from '@/components/ui/DataTable'
 import { DatePicker } from '@/components/ui/DatePicker'
@@ -48,7 +47,7 @@ export default function AuditTrail() {
         subtitle="Chronological, tamper-proof record of every action"
         actions={
           <span className="flex items-center gap-1 rounded-[20px] bg-periwinkle-18 px-3 py-1 text-[11px] font-bold text-plum">
-            <IconSparkle className="size-3" /> Read-only
+            Read-only
           </span>
         }
       />
