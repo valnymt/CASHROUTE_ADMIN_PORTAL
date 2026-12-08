@@ -28,7 +28,7 @@ export default function LiveMonitoring() {
   const { data: route, loading: routeLoading, error: routeError, reload: reloadRoute } = useApi(async () => {
     const result = routeReference && routePosition ? await api.trips.route(routeReference, routePosition) : null
     return { reference: routeReference, position: routePosition, points: result?.geometry.coordinates ?? [] }
-  }, [routeReference, routePosition])
+  }, [routeReference, routePosition, selectedTrip?.pickupVerified])
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 10_000)
@@ -73,7 +73,7 @@ export default function LiveMonitoring() {
         <div className="flex flex-wrap gap-x-4 gap-y-1 px-1 pt-2 text-[11px] text-ink-60">
           {routeReference && !routePosition && <span>Waiting for the first GPS position.</span>}
           {routeReference && routePosition && routeLoading && <span>Updating route…</span>}
-          {routeReference && routePosition && !routeLoading && !routeError && <span>Road route from the latest GPS position to drop-off</span>}
+          {routeReference && routePosition && !routeLoading && !routeError && <span>Road route from the latest GPS position to {selectedTrip?.pickupVerified ? 'drop-off' : 'pickup'}</span>}
           {routeReference && routeError && <button type="button" className="underline" onClick={reloadRoute}>Road route unavailable. Retry</button>}
         </div>
       </Card>

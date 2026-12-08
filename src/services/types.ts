@@ -47,6 +47,7 @@ export interface LiveTripLocation {
 export interface LiveTrip {
   id: string
   status: string
+  pickupVerified?: boolean
   currentLatitude: number | null
   currentLongitude: number | null
   lastPingAt: string | null
