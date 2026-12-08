@@ -38,7 +38,7 @@ export default function AuditTrail() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logs, q, filter, from, to, users])
 
-  const selected = rows.find((l) => l.id === selectedId) ?? rows.find((l) => l.requestId === 'REQ-1042') ?? rows[0]
+  const selected = rows.find((l) => l.id === selectedId) ?? rows[0]
 
   return (
     <>

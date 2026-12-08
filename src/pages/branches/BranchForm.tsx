@@ -158,9 +158,17 @@ export default function BranchForm({ branch, onClose }: { branch: Branch | null;
   /** Every field is required — a branch can't be saved half filled in. */
   const validate = () => {
     const f: Record<string, string> = {}
-    if (!form.code.trim()) f.code = 'Branch code is required.'
-    else if (!editMode && branches?.some((b) => b.code.toLowerCase() === form.code.trim().toLowerCase()))
-      f.code = 'This branch is already registered. Use Edit on the Branches list instead.'
+    if (!form.code.trim()) {
+      f.code = 'Branch code is required.'
+    } else if (!/^BR-\d+$/i.test(form.code.trim())) {
+      f.code = 'Branch code must follow the format BR-001.'
+    } else if (
+      !editMode &&
+      branches?.some(
+        (b) => b.code.toLowerCase() === form.code.trim().toLowerCase(),
+      )
+    ) { f.code = 'This branch is already registered. Use Edit on the Branches list instead.' }
+
     if (!form.name.trim()) f.name = 'Branch name is required.'
     if (!form.address.trim()) f.address = 'Address is required.'
     if (!Number.isFinite(form.lat)) f.lat = 'Latitude is required.'
