@@ -113,6 +113,7 @@ export default function ReportDetail() {
                 <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink/75">
                   <span>{event.actor ?? 'Actor not recorded'}</span>
                   <time dateTime={event.at} className="tabular-nums">{formatTimestamp(event.at)}</time>
+                  {event.gps && <span className="tabular-nums">GPS {event.gps}</span>}
                 </div>
               </li>
             ))}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import { IconArrowLeft, } from '@/components/icons'
 import RequestTimeline from '@/components/RequestTimeline'
 import { Button, Card, ErrorBlock, KeyValue, LoadingBlock, Modal, StatusBadge, Textarea } from '@/components/ui'
@@ -12,6 +12,11 @@ import { useToast } from '@/store/toast'
 /** One cash request's summary — where a Maker lands after submitting. */
 export default function RequestShow() {
   const { id = '' } = useParams()
+  const { state } = useLocation()
+  const backTo = typeof state?.historySearch === 'string' && state.historySearch.startsWith('?')
+    ? `/history${state.historySearch}`
+    : '/requests'
+  const backLabel = backTo === '/requests' ? 'Back to all requests' : 'Back to trip history'
   const { user, isChecker } = useAuth()
   const { data: r, error, reload } = useApi(() => api.requests.get(id), [id], LIVE_STATUS_OPTIONS)
   const { data: branches } = useApi(() => api.branches.list())
@@ -24,8 +29,8 @@ export default function RequestShow() {
       <Card>
         <ErrorBlock error={error} onRetry={reload} />
         <div className="text-center">
-          <Button variant="ghost" size="sm" to="/requests">
-            ← Back to all requests
+          <Button variant="ghost" size="sm" to={backTo}>
+            {backLabel}
           </Button>
         </div>
       </Card>
@@ -65,8 +70,8 @@ export default function RequestShow() {
               Review in Approvals
             </Button>
           )}
-          <Button variant="ghost" size="sm" className="!py-2.5" to="/requests">
-            <IconArrowLeft className="size-4" /> Back to all requests
+          <Button variant="ghost" size="sm" className="!py-2.5" to={backTo}>
+            <IconArrowLeft className="size-4" /> {backLabel}
           </Button>
         </div>
       </div>

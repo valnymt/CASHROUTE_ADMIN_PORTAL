@@ -9,7 +9,8 @@ import { LIVE_STATUS_OPTIONS, useApi } from '@/store/data'
 import type { AuditEvent, AuditLog, User } from '@/types'
 
 type Filter = 'all' | AuditEvent | 'App trip' | 'Login' | 'Logout'
-const APP_TRIP: AuditEvent[] = ['In Transit', 'Completed', 'Pickup arrival', 'Drop-off arrival']
+const APP_TRIP: AuditEvent[] = ['Team accepted', 'In Transit', 'Completed', 'Pickup arrival', 'Drop-off arrival',
+  'Pickup OTP verified', 'Drop-off OTP verified', 'Proof of delivery submitted']
 
 /** AP-09 · Audit Trail & System Logs (read-only). */
 export default function AuditTrail() {
@@ -28,13 +29,13 @@ export default function AuditTrail() {
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase()
     return [...(logs ?? [])]
-      .sort((a, b) => b.at.localeCompare(a.at))
+      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
       .filter((l) => filter === 'all' || (filter === 'App trip' ? APP_TRIP.includes(l.event) : l.event === filter))
       .filter((l) => {
         const day = isoDay(new Date(l.at))
         return (!from || day >= from) && (!to || day <= to)
       })
-      .filter((l) => !s || `${l.event} ${l.requestId} ${userName(l.userId)}`.toLowerCase().includes(s))
+      .filter((l) => !s || `${l.event} ${l.requestId} ${l.actor || userName(l.userId) || 'Actor not recorded'}`.toLowerCase().includes(s))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logs, q, filter, from, to, users])
 
@@ -64,6 +65,7 @@ export default function AuditTrail() {
             { value: 'Approve', label: 'Approve' },
             { value: 'Reject', label: 'Reject' },
             { value: 'Assign', label: 'Assign' },
+            { value: 'Reassign', label: 'Reassign' },
             { value: 'Cancel', label: 'Cancel' },
             { value: 'App trip', label: 'App trip' },
             { value: 'Login', label: 'Login' },
@@ -113,7 +115,7 @@ export default function AuditTrail() {
                 cell: (l) => <EventBadge event={l.event} />,
               },
               { header: 'Request', cell: (l) => l.requestId },
-              { header: 'User', cell: (l) => userName(l.userId) },
+              { header: 'User', cell: (l) => l.actor || userName(l.userId) || 'Actor not recorded' },
             ]}
           />
           {/* <--/div> */}
@@ -155,7 +157,8 @@ function DetailsBody({ log, users }: { log: AuditLog; users: User[] }) {
         rows={[
           ['Event', log.event],
           ['Request ID', log.requestId],
-          ['User ID', `${log.userId} · ${u?.name ?? ''}`],
+          ['Actor', log.actor || u?.name || 'Actor not recorded'],
+          ['Employee ID', log.userId || 'Not recorded'],
           ['Timestamp', fmtIsoLocal(log.at)],
           ['GPS stamp', log.gps ?? '—'],
         ]}

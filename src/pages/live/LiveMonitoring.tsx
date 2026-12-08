@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Badge, Card, ErrorBlock, FilterDropdown, LoadingBlock, statusTone } from '@/components/ui'
 import { cn } from '@/lib/cn'
-import { fmtAge } from '@/lib/format'
+import { fmtAge, fmtDateTime } from '@/lib/format'
 import { api } from '@/services/api'
 import { LIVE_STATUS_OPTIONS, useApi } from '@/store/data'
 import type { CashRequest, Team } from '@/types'
@@ -111,7 +111,7 @@ function Ticker({
   onSelect: (id: string) => void
   branchShort: (id: string) => string
 }) {
-  const lastAt = (r: CashRequest) => pingTimes.get(r.id) ?? r.timeline[r.timeline.length - 1]?.at ?? r.createdAt
+  const lastAt = (r: CashRequest) => r.timeline.at(-1)?.at ?? r.createdAt
   const items = requests
     .filter((r) => ['In Transit', 'Assigned', 'Completed', 'Pending'].includes(r.status))
     .filter((r) => r.status !== 'Pending' || r === requests.find((x) => x.status === 'Pending'))
@@ -131,6 +131,8 @@ function Ticker({
         const team = teams.find((t) => t.id === r.teamId)
         const stale = r.status === 'In Transit' && isStale(r.id)
         const onMap = r.status === 'In Transit' || r.status === 'Assigned'
+        const event = r.timeline.at(-1)
+        const lastPing = pingTimes.get(r.id)
         const sub =
           r.status === 'Pending'
             ? `Created by ${r.timeline[0]?.by.replace(/(\w+) (\w)\w*/, '$1 $2.')}`
@@ -145,8 +147,15 @@ function Ticker({
             </div>
             <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px]">
               <p className="truncate text-ink-60">{sub}</p>
-              <p className="shrink-0 text-ink-38">{stale && !pingTimes.get(r.id) ? 'Awaiting GPS' : agoText(lastAt(r))}</p>
+              {onMap && <p className="shrink-0 text-ink-60">{lastPing ? `GPS ${agoText(lastPing)}` : 'Awaiting GPS'}</p>}
             </div>
+            {event && (
+              <div className="mt-2 text-[11px] text-ink-60">
+                <p className="font-semibold text-ink">{event.label}</p>
+                <p>{event.by && event.by !== '—' ? event.by : 'Actor not recorded'} · {fmtDateTime(event.at)}</p>
+                {event.gps && <p className="tabular-nums">GPS {event.gps}</p>}
+              </div>
+            )}
           </>
         )
         const cls = cn(

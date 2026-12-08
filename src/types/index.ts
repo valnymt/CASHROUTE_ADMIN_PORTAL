@@ -70,6 +70,7 @@ export interface TimelineEntry {
   label: string
   by: string
   at: string // ISO timestamp
+  gps?: string | null
 }
 
 export interface CashRequest {
@@ -105,6 +106,11 @@ export type AuditEvent =
   | 'Cancel'
   | 'In Transit'
   | 'Completed'
+  | 'Team accepted'
+  | 'Reassign'
+  | 'Pickup OTP verified'
+  | 'Drop-off OTP verified'
+  | 'Proof of delivery submitted'
   | 'Pickup arrival'
   | 'Drop-off arrival'
 
@@ -114,6 +120,7 @@ export interface AuditLog {
   event: AuditEvent
   requestId: string
   userId: string
+  actor?: string | null
   source: 'Web portal' | 'Mobile app'
   gps: string | null
 }
@@ -133,7 +140,7 @@ export interface Trip {
     team_name: string
     members: { employee_id: string; name: string; role: string | null; is_leader: boolean }[]
   } | null
-  timeline?: { kind?: string; label: string; at: string; actor?: string | null }[]
+  timeline?: { kind?: string; label: string; at: string; actor?: string | null; gps?: string | null }[]
   status?: string
   startedAt?: string | null
   requestedDate?: string | null
