@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { IconArrowLeft } from '@/components/icons'
 import { Badge, ErrorBlock, LoadingBlock, statusTone } from '@/components/ui'
@@ -157,12 +158,122 @@ function Detail({ label, value }: { label: string; value: string }) {
 
 function ProofImage({ reference, image, label }: { reference: string; image: number | 'signature'; label: string }) {
   const url = api.trips.proofImageUrl(reference, image)
+  const [imageUrl, setImageUrl] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let cancelled = false
+    let objectUrl: string | null = null
+
+    async function loadImage() {
+      setLoading(true)
+      setError(null)
+      setImageUrl(null)
+
+      try {
+        const response = await fetch(url, {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store',
+          headers: {
+            Accept: 'image/*',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          signal: controller.signal,
+        })
+
+        if (!response.ok) {
+          throw new Error(
+            `Unable to load ${label.toLowerCase()} (HTTP ${response.status}).`
+          )
+        }
+
+        const contentType = response.headers
+          .get('content-type')
+          ?.split(';')[0]
+          .trim()
+          .toLowerCase()
+
+        const allowedTypes = [
+          'image/jpeg',
+          'image/png',
+          'image/webp',
+        ]
+
+        if (!contentType || !allowedTypes.includes(contentType)) {
+          throw new Error('The server returned an unsupported image format.')
+        }
+
+        const blob = await response.blob()
+
+        if (cancelled) return
+
+        objectUrl = URL.createObjectURL(blob)
+        setImageUrl(objectUrl)
+      } catch (err) {
+        if (cancelled || (err instanceof Error && err.name === 'AbortError')) {
+          return
+        }
+
+        setError(
+          err instanceof Error ? err.message : 'Failed to load image.'
+        )
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      }
+    }
+
+    void loadImage()
+
+    return () => {
+      cancelled = true
+      controller.abort()
+
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl)
+      }
+    }
+  }, [url, label])
+
+  if (loading) {
+    return (
+      <div className="flex aspect-[4/3] items-center justify-center rounded-xl border border-ink-9 bg-white text-sm text-ink/75">
+        Loading {label.toLowerCase()}...
+      </div>
+    )
+  }
+
+  if (error || !imageUrl) {
+    return (
+      <div
+        className="flex aspect-[4/3] items-center justify-center rounded-xl border border-ink-9 bg-white p-4 text-center text-sm text-red-600"
+        role="alert"
+      >
+        {error ?? 'Image could not be loaded.'}
+      </div>
+    )
+  }
+
   return (
-    <a href={url} target="_blank" rel="noreferrer" aria-label={`Open ${label.toLowerCase()} in a new tab`}
-      className="group min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-violet">
-      <img className="aspect-[4/3] w-full rounded-xl border border-ink-9 bg-white object-contain"
-        src={url} crossOrigin="use-credentials" alt="" loading="lazy" />
-      <span className="mt-2 block text-xs font-medium text-ink group-hover:underline">{label}</span>
+    <a
+      href={imageUrl}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={`Open ${label.toLowerCase()} in a new tab`}
+      className="group min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-violet"
+    >
+      <img
+        className="aspect-[4/3] w-full rounded-xl border border-ink-9 bg-white object-contain"
+        src={imageUrl}
+        alt={label}
+      />
+      <span className="mt-2 block text-xs font-medium text-ink group-hover:underline">
+        {label}
+      </span>
     </a>
   )
 }
