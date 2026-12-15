@@ -1,3 +1,4 @@
+import { vehicleMotion } from './vehicleMotion'
 import { useEffect, useRef } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -9,6 +10,26 @@ setWorkerUrl(workerUrl);
 
 // Keep the three colors in sync with the Android TripMapScreen.
 const MAP_COLORS = { route: '#2563eb', pickup: '#15803d', dropoff: '#dc2626' }
+
+function locationMarker(kind: 'vehicle' | 'pickup' | 'dropoff', tripId: string) {
+    const element = document.createElement('div')
+    element.className = 'grid h-9 w-9 cursor-pointer place-items-center rounded-full'
+    const dot = document.createElement('span')
+    if (kind === 'vehicle') {
+        element.setAttribute('aria-label', 'Live location for ' + tripId)
+        element.style.backgroundColor = 'rgba(33, 150, 243, 0.2)'
+        element.style.zIndex = '1'
+        dot.className = 'h-4 w-4 rounded-full border-2 border-white bg-[#2196f3]'
+    } else {
+        const pickup = kind === 'pickup'
+        element.setAttribute('aria-label', (pickup ? 'Pickup for ' : 'Drop-off for ') + tripId)
+        dot.className = 'grid h-9 w-9 place-items-center rounded-full border-[3px] border-white text-base font-bold text-white shadow-sm'
+        dot.style.backgroundColor = MAP_COLORS[kind]
+        dot.textContent = pickup ? 'P' : 'D'
+    }
+    element.append(dot)
+    return new maplibregl.Marker({ element, anchor: 'center', subpixelPositioning: kind === 'vehicle' })
+}
 
 function stopPopup(label: string, location: LiveTripLocation) {
     const content = document.createElement('div')
@@ -44,7 +65,7 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
     const mapRef = useRef<maplibregl.Map | null>(null)
     const markersRef = useRef<maplibregl.Marker[]>([])
     const vehicleMarkersRef = useRef(new Map<string, maplibregl.Marker>())
-    const animationFramesRef = useRef(new Map<string, number>())
+    const motionsRef = useRef(new Map<string, ReturnType<typeof vehicleMotion>>())
     const cameraFocusRef = useRef<string | null>(null)
 
     // Create the map once.
@@ -79,11 +100,8 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
         map.addControl(new maplibregl.NavigationControl(), 'top-right')
 
         return () => {
-            animationFramesRef.current.forEach((frame) => {
-                cancelAnimationFrame(frame)
-            })
-
-            animationFramesRef.current.clear()
+            motionsRef.current.forEach((motion) => motion.cancel())
+            motionsRef.current.clear()
 
             vehicleMarkersRef.current.forEach((marker) => marker.remove())
             vehicleMarkersRef.current.clear()
@@ -111,13 +129,8 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
         // Remove markers and animations for trips no longer returned.
         for (const [id, marker] of vehicleMarkersRef.current) {
             if (!activeIds.has(id)) {
-                const frame = animationFramesRef.current.get(id)
-
-                if (frame != null) {
-                    cancelAnimationFrame(frame)
-                    animationFramesRef.current.delete(id)
-                }
-
+                motionsRef.current.get(id)?.cancel()
+                motionsRef.current.delete(id)
                 marker.remove()
                 vehicleMarkersRef.current.delete(id)
             }
@@ -129,11 +142,9 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
                 Number(trip.currentLatitude),
             ]
 
-            let marker = vehicleMarkersRef.current.get(trip.id)
-
-            // Create the marker at its first GPS position.
-            if (!marker) {
-                marker = new maplibregl.Marker({ color: '#7c3aed' })
+            const motion = motionsRef.current.get(trip.id)
+            if (!motion) {
+                const marker = locationMarker('vehicle', trip.id)
                     .setLngLat(target)
                     .setPopup(
                         new maplibregl.Popup({ offset: 25 }).setText(
@@ -143,56 +154,10 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
                     .addTo(map)
 
                 vehicleMarkersRef.current.set(trip.id, marker)
+                motionsRef.current.set(trip.id, vehicleMotion(target, trip.lastPingAt, point => marker.setLngLat(point)))
                 return
             }
-
-            // Stop the previous animation if a newer GPS update arrives.
-            const previousFrame = animationFramesRef.current.get(trip.id)
-
-            if (previousFrame != null) {
-                cancelAnimationFrame(previousFrame)
-            }
-
-            const current = marker.getLngLat()
-
-            const start: [number, number] = [
-                current.lng,
-                current.lat,
-            ]
-
-            // No movement required.
-            if (start[0] === target[0] && start[1] === target[1]) {
-                animationFramesRef.current.delete(trip.id)
-                return
-            }
-
-            const duration = 2700
-            const startTime = performance.now()
-
-            const animate = (now: number) => {
-                const progress = Math.min(
-                    (now - startTime) / duration,
-                    1,
-                )
-
-                // Smooth ease-in/ease-out interpolation.
-                const eased = progress * progress * (3 - 2 * progress)
-
-                const lng = start[0] + (target[0] - start[0]) * eased
-                const lat = start[1] + (target[1] - start[1]) * eased
-
-                marker!.setLngLat([lng, lat])
-
-                if (progress < 1) {
-                    const frame = requestAnimationFrame(animate)
-                    animationFramesRef.current.set(trip.id, frame)
-                } else {
-                    animationFramesRef.current.delete(trip.id)
-                }
-            }
-
-            const frame = requestAnimationFrame(animate)
-            animationFramesRef.current.set(trip.id, frame)
+            motion.update(target, trip.lastPingAt)
         })
     }, [trips])
     const pickupLat = selectedTrip?.pickup?.latitude
@@ -213,6 +178,7 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
         const dropoff = selectedTrip?.dropoff
 
         if (
+            !selectedTrip ||
             pickup?.latitude == null ||
             pickup?.longitude == null ||
             dropoff?.latitude == null ||
@@ -232,12 +198,12 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
             return
         }
 
-        const pickupMarker = new maplibregl.Marker({ color: MAP_COLORS.pickup })
+        const pickupMarker = locationMarker('pickup', selectedTrip.id)
             .setLngLat([pickupLng, pickupLat])
             .setPopup(stopPopup('Pickup', pickup))
             .addTo(map)
 
-        const dropoffMarker = new maplibregl.Marker({ color: MAP_COLORS.dropoff })
+        const dropoffMarker = locationMarker('dropoff', selectedTrip.id)
             .setLngLat([dropoffLng, dropoffLat])
             .setPopup(stopPopup('Drop-off', dropoff))
             .addTo(map)

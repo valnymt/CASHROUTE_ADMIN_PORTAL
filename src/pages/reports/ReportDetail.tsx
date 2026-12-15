@@ -163,6 +163,11 @@ function ProofImage({ reference, image, label }: { reference: string; image: num
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    if (!url) {
+      setLoading(false)
+      setError('Image could not be loaded.')
+      return
+    }
     const controller = new AbortController()
     let cancelled = false
     let objectUrl: string | null = null
@@ -178,7 +183,7 @@ function ProofImage({ reference, image, label }: { reference: string; image: num
           credentials: 'include',
           cache: 'no-store',
           headers: {
-            Accept: 'image/*',
+            Accept: 'image/jpeg, image/png, image/webp, application/json',
             'X-Requested-With': 'XMLHttpRequest',
           },
           signal: controller.signal,
