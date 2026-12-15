@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Badge, ErrorBlock, FilterDropdown, LoadingBlock, PageHeader, SearchInput, StatusBadge } from '@/components/ui'
 import { DataTable, RowLink } from '@/components/ui/DataTable'
 import { fmtDay, fmtMoney } from '@/lib/format'
+import { branchScope } from '@/lib/scope'
 import { api } from '@/services/api'
 import { useAuth } from '@/store/auth'
 import { LIVE_STATUS_OPTIONS, useApi } from '@/store/data'
@@ -26,15 +27,11 @@ export default function Requests() {
 
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase()
+    if (user?.role === 'Maker' && !branches) return []
+    const makerBranch = user?.role === 'Maker' && branches ? branchScope(user, branches) : null
     return [...(requests ?? [])]
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      // Maker can only see requests from their assigned branch
-      .filter((r) => {
-        if (user?.role === 'Maker') {
-          return r.branchId === user.branchId
-        }
-        return true
-      })
+      .filter((r) => !makerBranch || r.branchId === makerBranch)
       .filter((r) => scope === 'all' || r.createdBy === user?.id)
       .filter((r) =>
         ['Pending', 'Approved', 'Rejected', 'Cancelled'].includes(r.status)
