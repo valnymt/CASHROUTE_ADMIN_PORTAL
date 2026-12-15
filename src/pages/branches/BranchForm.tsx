@@ -13,7 +13,6 @@ const EMPTY: BranchInput = {
   name: '',
   address: '',
   type: 'Branch',
-  // Yangon city centre — the map opens here for a new branch.
   lat: 16.8409,
   lng: 96.1735,
   radius: 150,
@@ -24,25 +23,35 @@ const EMPTY: BranchInput = {
 }
 
 /**
- * AP-02 · Add/Edit Branch — create, edit and deactivate a branch: code, name,
- * address, GPS coordinates (picked on the map) and handover radius.
+ * Normalize branch names for township comparison.
  *
- * The map and Full Address stay in sync: moving the pin fills the address,
- * and typing an address moves the pin.
- *
- * In "Add" mode, Branch Code and Branch Name search the bank's branch
- * directory, listing only branches not yet in the portal (registered ones are
- * changed via Edit). Picking one fills in its code, name, address and
- * location; anything else creates a brand-new branch. Every field is required.
+ * Bahan           -> bahan
+ * Bahan Branch    -> bahan
+ * BAHAN           -> bahan
+ * South Okkalapa Branch -> south okkalapa
  */
-export default function BranchForm({ branch, onClose }: { branch: Branch | null; onClose: () => void }) {
+const normalizeTownshipName = (name: string) =>
+  name
+    .trim()
+    .toLowerCase()
+    .replace(/\s+branch$/i, '')
+    .replace(/\s+/g, ' ')
+
+export default function BranchForm({
+  branch,
+  onClose,
+}: {
+  branch: Branch | null
+  onClose: () => void
+}) {
   const invalidate = useInvalidate()
   const toast = useToast()
   const { data: directory } = useApi(() => api.branches.directory())
   const { data: branches } = useApi(() => api.branches.list())
 
   const [form, setForm] = useState<BranchInput>(branch ?? EMPTY)
-  /** Registered branch being edited (Edit mode only). */
+
+  /** Registered branch being edited. */
   const targetId = branch?.id ?? null
   const [source, setSource] = useState<'none' | 'directory'>('none')
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -51,66 +60,137 @@ export default function BranchForm({ branch, onClose }: { branch: Branch | null;
   const editMode = !!branch
 
   /* ---------------- map <-> address sync ---------------- */
-  type Lookup = { tone: 'busy' | 'ok' | 'warn'; text: string } | null
+
+  type Lookup = {
+    tone: 'busy' | 'ok' | 'warn'
+    text: string
+  } | null
+
   const [lookup, setLookup] = useState<Lookup>(null)
-  /** Set only when the user types in Full Address — triggers a (debounced) forward lookup. */
   const [typedAddress, setTypedAddress] = useState<string | null>(null)
+
   const reverseAbort = useRef<AbortController | null>(null)
 
   useEffect(() => {
     if (typedAddress === null) return
+
     const q = typedAddress.trim()
+
     if (q.length < 6) {
       setLookup(null)
       return
     }
+
     const ctrl = new AbortController()
+
     const t = window.setTimeout(async () => {
-      setLookup({ tone: 'busy', text: 'Finding this address on the map…' })
+      setLookup({
+        tone: 'busy',
+        text: 'Finding this address on the map…',
+      })
+
       try {
         const hit = await geocodeAddress(q, ctrl.signal)
+
         if (hit) {
-          setForm((f) => ({ ...f, lat: hit.lat, lng: hit.lng }))
-          setLookup({ tone: 'ok', text: 'Map moved to this address. Drag the pin to fine-tune.' })
-        } else setLookup({ tone: 'warn', text: 'Could not find this address on the map. Place the pin yourself.' })
+          setForm((f) => ({
+            ...f,
+            lat: hit.lat,
+            lng: hit.lng,
+          }))
+
+          setLookup({
+            tone: 'ok',
+            text: 'Map moved to this address. Drag the pin to fine-tune.',
+          })
+        } else {
+          setLookup({
+            tone: 'warn',
+            text: 'Could not find this address on the map. Place the pin yourself.',
+          })
+        }
       } catch (e) {
-        if ((e as Error).name !== 'AbortError')
-          setLookup({ tone: 'warn', text: 'Address lookup is unavailable (offline?). Place the pin yourself.' })
+        if ((e as Error).name !== 'AbortError') {
+          setLookup({
+            tone: 'warn',
+            text: 'Address lookup is unavailable (offline?). Place the pin yourself.',
+          })
+        }
       }
     }, 900)
+
     return () => {
       window.clearTimeout(t)
       ctrl.abort()
     }
   }, [typedAddress])
 
-  /** Pin moved on the map: store the coordinates and fill the address from that spot. */
+  /** Pin moved on the map: update coordinates and address. */
   const onPinMoved = async (lat: number, lng: number) => {
-    setForm((f) => ({ ...f, lat, lng }))
+    setForm((f) => ({
+      ...f,
+      lat,
+      lng,
+    }))
+
     setTypedAddress(null)
+
     reverseAbort.current?.abort()
+
     const ctrl = new AbortController()
     reverseAbort.current = ctrl
-    setLookup({ tone: 'busy', text: 'Looking up the address for this spot…' })
+
+    setLookup({
+      tone: 'busy',
+      text: 'Looking up the address for this spot…',
+    })
+
     try {
       const addr = await reverseGeocode(lat, lng, ctrl.signal)
+
       if (addr) {
-        setForm((f) => ({ ...f, address: addr }))
+        setForm((f) => ({
+          ...f,
+          address: addr,
+        }))
+
         setErrors((e) => {
           const next = { ...e }
           delete next.address
           return next
         })
-        setLookup({ tone: 'ok', text: 'Address filled from the map pin. Edit it if needed.' })
-      } else setLookup({ tone: 'warn', text: 'No street address at this spot. Type it in.' })
+
+        setLookup({
+          tone: 'ok',
+          text: 'Address filled from the map pin. Edit it if needed.',
+        })
+      } else {
+        setLookup({
+          tone: 'warn',
+          text: 'No street address at this spot. Type it in.',
+        })
+      }
     } catch (e) {
-      if ((e as Error).name !== 'AbortError')
-        setLookup({ tone: 'warn', text: 'Address lookup is unavailable (offline?). Type the address in.' })
+      if ((e as Error).name !== 'AbortError') {
+        setLookup({
+          tone: 'warn',
+          text: 'Address lookup is unavailable (offline?). Type the address in.',
+        })
+      }
     }
   }
 
-  const set = <K extends keyof BranchInput>(k: K, v: BranchInput[K]) => {
-    setForm((f) => ({ ...f, [k]: v }))
+  /* ---------------- form state ---------------- */
+
+  const set = <K extends keyof BranchInput>(
+    k: K,
+    v: BranchInput[K],
+  ) => {
+    setForm((f) => ({
+      ...f,
+      [k]: v,
+    }))
+
     setErrors((e) => {
       const next = { ...e }
       delete next[k]
@@ -118,86 +198,198 @@ export default function BranchForm({ branch, onClose }: { branch: Branch | null;
     })
   }
 
-  /** Branches in the bank directory that aren't in the portal yet (registered ones are already working). */
-  const unregistered = useMemo(() => (directory ?? []).filter((d) => !d.registered), [directory])
+  /* ---------------- branch directory ---------------- */
+
+  const unregistered = useMemo(
+    () => (directory ?? []).filter((d) => !d.registered),
+    [directory],
+  )
 
   /** Fill the form from a directory entry. */
   const applyDirectory = (d: DirectoryBranch) => {
     setErrors({})
     setTypedAddress(null)
     setLookup(null)
-    setForm((f) => ({ ...f, code: d.code, name: d.name, address: d.address, lat: d.lat, lng: d.lng }))
+
+    setForm((f) => ({
+      ...f,
+      code: d.code,
+      name: d.name,
+      address: d.address,
+      lat: d.lat,
+      lng: d.lng,
+    }))
+
     setSource('directory')
   }
 
-  // Typing a code or name that exactly matches a directory entry picks it automatically.
+  /** Automatically select an exact directory match. */
   const onTyped = (field: 'code' | 'name', text: string) => {
     set(field, text)
+
     const t = text.trim().toLowerCase()
-    const hit = unregistered.find((d) => (field === 'code' ? d.code : d.name).toLowerCase() === t)
-    if (hit) applyDirectory(hit)
-    else if (source !== 'none') setSource('none') // moved away from the picked branch: a new one from here on
+
+    const hit = unregistered.find((d) =>
+      (field === 'code' ? d.code : d.name).toLowerCase() === t,
+    )
+
+    if (hit) {
+      applyDirectory(hit)
+    } else if (source !== 'none') {
+      setSource('none')
+    }
   }
 
   const badge = <Badge tone="neutral">Not in portal</Badge>
+
   const codeOptions: ComboOption[] = useMemo(
-    () => unregistered.map((d) => ({ value: d.code, label: `${d.code} · ${d.name}`, sub: d.address, badge })),
+    () =>
+      unregistered.map((d) => ({
+        value: d.code,
+        label: `${d.code} · ${d.name}`,
+        sub: d.address,
+        badge,
+      })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [unregistered],
   )
+
   const nameOptions: ComboOption[] = useMemo(
-    () => unregistered.map((d) => ({ value: d.code, label: d.name, sub: `${d.code} · ${d.address}`, badge })),
+    () =>
+      unregistered.map((d) => ({
+        value: d.code,
+        label: d.name,
+        sub: `${d.code} · ${d.address}`,
+        badge,
+      })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [unregistered],
   )
+
   const pick = (o: ComboOption) => {
     const d = unregistered.find((x) => x.code === o.value)
+
     if (d) applyDirectory(d)
   }
 
-  /** Every field is required — a branch can't be saved half filled in. */
+  /* ---------------- validation ---------------- */
+
   const validate = () => {
     const f: Record<string, string> = {}
-    if (!form.code.trim()) {
+
+    const normalizedCode = form.code.trim()
+    const normalizedName = normalizeTownshipName(form.name)
+
+    // 1. Branch code validation
+    if (!normalizedCode) {
       f.code = 'Branch code is required.'
-    } else if (!/^BR-\d+$/i.test(form.code.trim())) {
+    } else if (!/^BR-\d{3}$/.test(normalizedCode)) {
       f.code = 'Branch code must follow the format BR-001.'
     } else if (
-      !editMode &&
       branches?.some(
-        (b) => b.code.toLowerCase() === form.code.trim().toLowerCase(),
+        (b) =>
+          b.id !== targetId &&
+          b.code.trim() === normalizedCode,
       )
-    ) { f.code = 'This branch is already registered. Use Edit on the Branches list instead.' }
+    ) {
+      f.code = 'This branch code is already registered.'
+    }
 
-    if (!form.name.trim()) f.name = 'Branch name is required.'
-    if (!form.address.trim()) f.address = 'Address is required.'
-    if (!Number.isFinite(form.lat)) f.lat = 'Latitude is required.'
-    if (!Number.isFinite(form.lng)) f.lng = 'Longitude is required.'
-    if (!Number.isFinite(form.radius) || form.radius < 10 || form.radius > 2000) f.radius = 'Radius must be 10–2000 m.'
-    if (!form.contactName.trim()) f.contactName = 'Contact name is required.'
-    if (!form.contactMobile.trim()) f.contactMobile = 'Mobile number is required.'
-    else if (!/^\+?[0-9 ]{7,}$/.test(form.contactMobile.trim())) f.contactMobile = 'Enter a valid mobile number, e.g. +95 9 123 456 789.'
-    if (!form.contactEmail.trim()) f.contactEmail = 'Email is required.'
-    else if (!/^\S+@\S+\.\S+$/.test(form.contactEmail.trim())) f.contactEmail = 'Enter a valid email.'
+    // 2. Branch name / township validation
+    if (!form.name.trim()) {
+      f.name = 'Branch name is required.'
+    } else if (
+      form.type !== 'HQ' &&
+      branches?.some(
+        (b) =>
+          b.id !== targetId &&
+          b.type !== 'HQ' &&
+          normalizeTownshipName(b.name) === normalizedName,
+      )
+    ) {
+      f.name = 'A branch already exists in this township.'
+    }
+
+    // 3. Address validation
+    if (!form.address.trim()) {
+      f.address = 'Address is required.'
+    }
+
+    // 4. GPS validation
+    if (
+      !Number.isFinite(form.lat) ||
+      form.lat < -90 ||
+      form.lat > 90
+    ) {
+      f.lat = 'Enter a valid latitude.'
+    }
+
+    if (
+      !Number.isFinite(form.lng) ||
+      form.lng < -180 ||
+      form.lng > 180
+    ) {
+      f.lng = 'Enter a valid longitude.'
+    }
+
+    // 5. Handover radius
+    if (
+      !Number.isFinite(form.radius) ||
+      form.radius < 10 ||
+      form.radius > 2000
+    ) {
+      f.radius = 'Radius must be 10–2000 m.'
+    }
+
+    // 6. Contact validation
+    if (!form.contactName.trim()) {
+      f.contactName = 'Contact name is required.'
+    }
+
+    if (!form.contactMobile.trim()) {
+      f.contactMobile = 'Mobile number is required.'
+    } else if (!/^\+?[0-9 ]{7,}$/.test(form.contactMobile.trim())) {
+      f.contactMobile = 'Enter a valid mobile number, e.g. +95 9 123 456 789.'
+    }
+
+    if (!form.contactEmail.trim()) {
+      f.contactEmail = 'Email is required.'
+    } else if (!/^\S+@\S+\.\S+$/.test(form.contactEmail.trim())) {
+      f.contactEmail = 'Enter a valid email.'
+    }
+
     setErrors(f)
+
     return Object.keys(f).length === 0
   }
 
+  /* ---------------- submit ---------------- */
+
   const submit = async (e?: FormEvent) => {
     e?.preventDefault()
+
     if (!validate()) {
-      toast('Fill in every field to save the branch.', 'error')
+      toast('Please correct the highlighted fields before saving.', 'error')
       return
     }
+
     setBusy(true)
+
     try {
-      if (targetId) await api.branches.update(targetId, form)
-      else await api.branches.create(form)
+      if (targetId) {
+        await api.branches.update(targetId, form)
+      } else {
+        await api.branches.create(form)
+      }
+
       invalidate()
+
       toast(`${form.name} ${targetId ? 'updated' : 'registered'}.`)
+
       onClose()
     } catch (err) {
       const ae = err as ApiError
+
       setErrors(ae.fields ?? {})
       toast(ae.message, 'error')
     } finally {
@@ -205,18 +397,44 @@ export default function BranchForm({ branch, onClose }: { branch: Branch | null;
     }
   }
 
-  /** Flip Active/Inactive on the saved branch (other unsaved edits in the form are not applied). */
+  /* ---------------- activate / deactivate ---------------- */
+
   const toggleActive = async () => {
     if (!targetId) return
+
     const saved = branches?.find((b) => b.id === targetId)
+
     const base: BranchInput = saved
-      ? { code: saved.code, name: saved.name, address: saved.address, type: saved.type, lat: saved.lat, lng: saved.lng, radius: saved.radius, contactName: saved.contactName, contactMobile: saved.contactMobile, contactEmail: saved.contactEmail, active: saved.active }
+      ? {
+        code: saved.code,
+        name: saved.name,
+        address: saved.address,
+        type: saved.type,
+        lat: saved.lat,
+        lng: saved.lng,
+        radius: saved.radius,
+        contactName: saved.contactName,
+        contactMobile: saved.contactMobile,
+        contactEmail: saved.contactEmail,
+        active: saved.active,
+      }
       : form
+
     setBusy(true)
+
     try {
-      await api.branches.update(targetId, { ...base, active: !base.active })
+      await api.branches.update(targetId, {
+        ...base,
+        active: !base.active,
+      })
+
       invalidate()
-      toast(`${base.name} ${base.active ? 'deactivated' : 'reactivated'}.`, base.active ? 'info' : 'success')
+
+      toast(
+        `${base.name} ${base.active ? 'deactivated' : 'reactivated'}.`,
+        base.active ? 'info' : 'success',
+      )
+
       setConfirmStatus(false)
       onClose()
     } catch (err) {
@@ -228,6 +446,8 @@ export default function BranchForm({ branch, onClose }: { branch: Branch | null;
 
   const title = editMode ? 'Edit Branch' : 'Add Branch'
 
+  /* ---------------- UI ---------------- */
+
   return (
     <Modal
       open
@@ -237,13 +457,19 @@ export default function BranchForm({ branch, onClose }: { branch: Branch | null;
       footer={
         <>
           {targetId && form.type !== 'HQ' && (
-            <Button variant={form.active ? 'danger-soft' : 'ghost'} className="sm:mr-auto" onClick={() => setConfirmStatus(true)}>
+            <Button
+              variant={form.active ? 'danger-soft' : 'ghost'}
+              className="sm:mr-auto"
+              onClick={() => setConfirmStatus(true)}
+            >
               {form.active ? 'Deactivate branch' : 'Reactivate branch'}
             </Button>
           )}
+
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
+
           <Button onClick={() => submit()} loading={busy}>
             {targetId ? 'Save Changes' : 'Save Branch'}
           </Button>
@@ -253,15 +479,28 @@ export default function BranchForm({ branch, onClose }: { branch: Branch | null;
       <form onSubmit={submit} className="grid gap-4" noValidate>
         {!editMode && source === 'directory' && (
           <p className="rounded-[16px] bg-lime-28 px-3.5 py-3 text-[12px] font-semibold text-ink">
-            Found {form.code} in the bank's branch directory. Check the pin and contact, then save to register it.
+            Found {form.code} in the bank's branch directory.
+            Check the pin and contact, then save to register it.
           </p>
         )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           {editMode ? (
             <>
-              <Input label="Branch Code" value={form.code} disabled hint="Codes can't change once registered." />
-              <Input label="Branch Name" value={form.name} onChange={(e) => set('name', e.target.value)} error={errors.name} required />
+              <Input
+                label="Branch Code"
+                value={form.code}
+                disabled
+                hint="Codes can't change once registered."
+              />
+
+              <Input
+                label="Branch Name"
+                value={form.name}
+                onChange={(e) => set('name', e.target.value)}
+                error={errors.name}
+                required
+              />
             </>
           ) : (
             <>
@@ -276,6 +515,7 @@ export default function BranchForm({ branch, onClose }: { branch: Branch | null;
                 required
                 emptyText="Not in the directory — this will register a new branch code."
               />
+
               <Combobox
                 label="Branch Name"
                 placeholder="Start typing, e.g. Kamayut"
@@ -291,6 +531,7 @@ export default function BranchForm({ branch, onClose }: { branch: Branch | null;
             </>
           )}
         </div>
+
         <Input
           label="Full Address"
           placeholder="Street, unit, postal code (the map follows as you type)"
@@ -302,7 +543,15 @@ export default function BranchForm({ branch, onClose }: { branch: Branch | null;
           error={errors.address}
           hint={
             lookup && (
-              <span className={lookup.tone === 'warn' ? 'text-amber' : lookup.tone === 'ok' ? 'text-lime-dark' : 'text-ink-60'}>
+              <span
+                className={
+                  lookup.tone === 'warn'
+                    ? 'text-amber'
+                    : lookup.tone === 'ok'
+                      ? 'text-lime-dark'
+                      : 'text-ink-60'
+                }
+              >
                 {lookup.text}
               </span>
             )
@@ -311,14 +560,41 @@ export default function BranchForm({ branch, onClose }: { branch: Branch | null;
         />
 
         <div className="flex flex-col gap-1.5">
-          <p className="text-[12px] font-semibold text-ink-60">Map pinpicker — drag the pin or click the map; the address updates to match</p>
-          <MapPinPicker lat={form.lat} lng={form.lng} radius={form.radius} onChange={onPinMoved} />
+          <p className="text-[12px] font-semibold text-ink-60">
+            Map pinpicker — drag the pin or click the map;
+            the address updates to match
+          </p>
+
+          <MapPinPicker
+            lat={form.lat}
+            lng={form.lng}
+            radius={form.radius}
+            onChange={onPinMoved}
+          />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Input label="Latitude" type="number" step="0.0001" value={Number.isFinite(form.lat) ? form.lat : ''} onChange={(e) => set('lat', parseFloat(e.target.value))} error={errors.lat} required />
-          <Input label="Longitude" type="number" step="0.0001" value={Number.isFinite(form.lng) ? form.lng : ''} onChange={(e) => set('lng', parseFloat(e.target.value))} error={errors.lng} required />
+          <Input
+            label="Latitude"
+            type="number"
+            step="0.0001"
+            value={Number.isFinite(form.lat) ? form.lat : ''}
+            onChange={(e) => set('lat', parseFloat(e.target.value))}
+            error={errors.lat}
+            required
+          />
+
+          <Input
+            label="Longitude"
+            type="number"
+            step="0.0001"
+            value={Number.isFinite(form.lng) ? form.lng : ''}
+            onChange={(e) => set('lng', parseFloat(e.target.value))}
+            error={errors.lng}
+            required
+          />
         </div>
+
         <Input
           label="Handover radius (meters)"
           type="number"
@@ -335,17 +611,51 @@ export default function BranchForm({ branch, onClose }: { branch: Branch | null;
         <p className="flex items-center gap-1.5 text-[14px] font-bold text-violet">
           Handover contact (OTP delivery)
         </p>
+
         <div className="grid gap-4 sm:grid-cols-3">
-          <Input label="Contact name" placeholder="Full name" value={form.contactName} onChange={(e) => set('contactName', e.target.value)} error={errors.contactName} required />
-          <Input label="Mobile number" type="tel" placeholder="+95 …" value={form.contactMobile} onChange={(e) => set('contactMobile', e.target.value)} error={errors.contactMobile} required />
-          <Input label="Email (OTP delivery)" type="email" placeholder="name@bank.com" value={form.contactEmail} onChange={(e) => set('contactEmail', e.target.value)} error={errors.contactEmail} required />
+          <Input
+            label="Contact name"
+            placeholder="Full name"
+            value={form.contactName}
+            onChange={(e) => set('contactName', e.target.value)}
+            error={errors.contactName}
+            required
+          />
+
+          <Input
+            label="Mobile number"
+            type="tel"
+            placeholder="+95 …"
+            value={form.contactMobile}
+            onChange={(e) => set('contactMobile', e.target.value)}
+            error={errors.contactMobile}
+            required
+          />
+
+          <Input
+            label="Email (OTP delivery)"
+            type="email"
+            placeholder="name@bank.com"
+            value={form.contactEmail}
+            onChange={(e) => set('contactEmail', e.target.value)}
+            error={errors.contactEmail}
+            required
+          />
         </div>
+
         {targetId && (
           <div className="flex items-center gap-2 text-[13px] text-ink-60">
-            Status <StatusBadge status={form.active ? 'Active' : 'Inactive'} />
-            {!form.active && <span className="text-[12px]">· not offered for new cash requests</span>}
+            Status
+            <StatusBadge status={form.active ? 'Active' : 'Inactive'} />
+
+            {!form.active && (
+              <span className="text-[12px]">
+                · not offered for new cash requests
+              </span>
+            )}
           </div>
         )}
+
         <button type="submit" hidden />
       </form>
 
@@ -361,10 +671,18 @@ export default function BranchForm({ branch, onClose }: { branch: Branch | null;
         }
         footer={
           <>
-            <Button variant="ghost" onClick={() => setConfirmStatus(false)}>
+            <Button
+              variant="ghost"
+              onClick={() => setConfirmStatus(false)}
+            >
               Back
             </Button>
-            <Button variant={form.active ? 'danger' : 'lime'} loading={busy} onClick={toggleActive}>
+
+            <Button
+              variant={form.active ? 'danger' : 'lime'}
+              loading={busy}
+              onClick={toggleActive}
+            >
               {form.active ? 'Deactivate' : 'Reactivate'}
             </Button>
           </>
