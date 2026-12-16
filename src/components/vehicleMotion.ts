@@ -27,7 +27,7 @@ export function vehicleMotion(initial: Point, ping: string | null, draw: (point:
         const start = current
         target = next
         // Keep interpolation short so the marker catches up to the latest GPS fix.
-        const duration = Math.min(1500, Math.max(350, interval))
+        const duration = Math.min(650, Math.max(250, interval))
         function animate(at: number) {
             const t = Math.max(0, Math.min(1, (at - now) / duration))
             current = t === 1 ? next : [

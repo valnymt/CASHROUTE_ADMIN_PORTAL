@@ -13,7 +13,7 @@ import { remainingRoute } from './remainingRoute'
 
 type Filter = 'all' | 'transit' | 'stale'
 type Point = [number, number]
-type RoadRoute = { reference: string; pickupVerified?: boolean; points: Point[] }
+type RoadRoute = { reference: string; planned: boolean; points: Point[] }
 
 export default function LiveMonitoring() {
   const { data: branches } = useApi(() => api.branches.list())
@@ -22,11 +22,20 @@ export default function LiveMonitoring() {
   const { pathname } = useLocation()
   const [filter, setFilter] = useState<Filter>(() => pathname.endsWith('/stale-gps') ? 'stale' : 'all')
   const [selected, setSelected] = useState<string | null>(null)
+  const [mapExpanded, setMapExpanded] = useState(false)
+  const mapHeading = useRef<HTMLDivElement>(null)
+
+  const selectTrip = (id: string) => {
+    setSelected(id)
+    if (window.matchMedia('(max-width: 1023px)').matches && (mapHeading.current?.getBoundingClientRect().top ?? 0) < 0) {
+      mapHeading.current?.scrollIntoView({ block: 'start' })
+    }
+  }
   const { data: requests, error, reload } = useApi(() => portalApi.monitor(filter), [filter], LIVE_STATUS_OPTIONS)
   const [locationChannel, setLocationChannel] = useState<string | null>(null)
   const { connected, fixes } = useLiveLocation(locationChannel)
   const { data: live, error: liveTripsError, reload: reloadLiveTrips } =
-    useApi(() => portalApi.live(filter), [filter], { pollMs: connected ? 10_000 : 2_000 })
+    useApi(() => portalApi.live(filter), [filter], { pollMs: connected ? 5_000 : 1_500 })
   useEffect(() => {
     setLocationChannel(live?.locationChannel ?? null)
   }, [live?.locationChannel])
@@ -36,21 +45,25 @@ export default function LiveMonitoring() {
     if (filter === 'stale') return Date.now() - Date.parse(fix.recordedAt) < 120_000 ? [] : [trip]
     return [{ ...trip, currentLatitude: fix.latitude, currentLongitude: fix.longitude, lastPingAt: fix.recordedAt }]
   })
-  const selectedTrip = liveTrips?.find(trip => trip.id === selected) ?? null
+  const selectedTrip = selected
+    ? liveTrips?.find(trip => trip.id === selected) ?? null
+    : liveTrips?.find(trip => trip.status === 'In Transit') ?? liveTrips?.[0] ?? null
   const routePosition: Point | null = selectedTrip?.currentLatitude != null && selectedTrip.currentLongitude != null
     ? [selectedTrip.currentLongitude, selectedTrip.currentLatitude] : null
   const roadRoute = useRef<RoadRoute | null>(null)
-  const routeReference = selectedTrip?.status.toLowerCase() === 'in transit' ? selectedTrip.id : undefined
+  const routeReference = selectedTrip && !selectedTrip.dropoffVerifiedAt ? selectedTrip.id : undefined
+  const planned = !selectedTrip?.pickupVerified
+  const canRoute = Boolean(routeReference && (planned || routePosition))
   const { data: route, loading: routeLoading, error: routeError, reload: reloadRoute } = useApi(async () => {
-    if (!routeReference || !routePosition) return null
-    const pickupVerified = selectedTrip?.pickupVerified
+    if (!routeReference || (!planned && !routePosition)) return null
     const previous = roadRoute.current
-    if (previous?.reference === routeReference && previous.pickupVerified === pickupVerified && remainingRoute(routePosition, previous.points) !== null) {
+    if (previous?.reference === routeReference && previous.planned === planned
+      && (planned || (routePosition && remainingRoute(routePosition, previous.points) !== null))) {
       return previous
     }
-    const result = await api.trips.route(routeReference, routePosition.join(','))
-    return { reference: routeReference, pickupVerified, points: result?.geometry.coordinates ?? [] }
-  }, [routeReference, Boolean(routePosition), selectedTrip?.pickupVerified], { pollMs: routeReference && routePosition ? 5_000 : undefined })
+    const result = await api.trips.route(routeReference, routePosition?.join(',') ?? '', planned)
+    return result ? { reference: routeReference, planned, points: result.geometry.coordinates } : null
+  }, [routeReference, canRoute, planned], { pollMs: canRoute && !planned ? 2_500 : undefined })
 
   useEffect(() => {
     roadRoute.current = route ?? null
@@ -64,41 +77,60 @@ export default function LiveMonitoring() {
   const { activeCount, staleCount } = live
   const latestPing = liveTrips.reduce((latest, trip) =>
     Date.parse(trip.lastPingAt ?? '') > Date.parse(latest ?? '1970-01-01') ? trip.lastPingAt : latest, live.lastPingAt)
-  const remaining = routePosition && route && route.reference === routeReference &&
-    route.pickupVerified === selectedTrip?.pickupVerified ? remainingRoute(routePosition, route.points) : null
+  const remaining = route && route.reference === routeReference && route.planned === planned
+    ? (planned ? route.points : routePosition && remainingRoute(routePosition, route.points)) : null
   const branchShort = (id: string) => branches.find((b) => b.id === id)?.name.replace(' Branch', '').replace(' Cash Centre', '') ?? id
 
   return (
-    <div className="grid min-h-0 flex-1 gap-5 lg:grid-cols-[minmax(0,65fr)_minmax(300px,35fr)]">
-      <Card padded={false} className="flex min-h-[420px] flex-col p-3.5 sm:p-[18px] lg:h-[calc(100dvh-122px)]">
-        <div className="flex flex-wrap items-start justify-between gap-3 px-1 pb-3">
+    <div className="grid min-h-0 min-w-0 flex-1 content-start gap-3 sm:gap-5 lg:grid-cols-[minmax(0,65fr)_minmax(280px,35fr)]">
+      <Card padded={false} className="flex flex-col p-3 sm:p-[18px] lg:h-[calc(100dvh-122px)] lg:min-h-[420px]">
+        <div ref={mapHeading} className="flex scroll-mt-4 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-1 pb-2.5">
           <div>
             <h2 className="text-[16px] font-bold text-ink">Live tracking</h2>
             <p className="text-[11px] text-ink-60">
               {activeCount} in transit · {latestPing ? 'Last GPS ' + agoText(latestPing) : 'Waiting for GPS'}
             </p>
           </div>
-          <FilterDropdown label="Map filter" value={filter} onChange={setFilter} defaultValue="all" options={[
-            { value: 'all', label: 'All · ' + activeCount },
-            { value: 'transit', label: 'In Transit · ' + (activeCount - staleCount) },
-            { value: 'stale', label: 'Stale GPS · ' + staleCount },
-          ]} />
+          <div className="flex w-full items-center justify-between gap-2 sm:w-auto max-lg:[&_button]:min-h-11">
+            <FilterDropdown label="Map filter" value={filter} onChange={setFilter} defaultValue="all" options={[
+              { value: 'all', label: 'All · ' + activeCount },
+              { value: 'transit', label: 'In Transit · ' + (activeCount - staleCount) },
+              { value: 'stale', label: 'Stale GPS · ' + staleCount },
+            ]} />
+            <button
+              type="button"
+              aria-controls="live-monitoring-map"
+              aria-expanded={mapExpanded}
+              onClick={() => setMapExpanded(value => !value)}
+              className="min-h-11 rounded-full bg-periwinkle-18 px-3.5 text-xs font-bold text-plum hover:bg-periwinkle-28 lg:hidden"
+            >
+              {mapExpanded ? 'Shrink map' : 'Expand map'}
+            </button>
+          </div>
         </div>
-        <div className="h-[600px] w-full overflow-hidden rounded-[22px] border border-white/95">
+        <div
+          id="live-monitoring-map"
+          className={cn(
+            'w-full overflow-hidden rounded-[18px] border border-white/95 sm:rounded-[22px] lg:h-auto lg:min-h-0 lg:flex-1',
+            mapExpanded ? 'h-[clamp(18rem,62svh,36rem)]' : 'h-[clamp(13rem,33svh,20rem)]',
+          )}
+        >
           <LiveMap trips={liveTrips} selectedTrip={selectedTrip}
             routeCoordinates={remaining ?? []} />
         </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 px-1 pt-2 text-[11px] text-ink-60">
-          {routeReference && !routePosition && <span>Waiting for the first GPS position.</span>}
-          {routeReference && routePosition && !routeError && (routeLoading || remaining === null) && <span>Updating route…</span>}
-          {routeReference && routePosition && !routeLoading && !routeError && remaining !== null && <span>Road route to {selectedTrip?.pickupVerified ? 'drop-off' : 'pickup'}</span>}
+        <div role="status" className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-ink-60 not-empty:pt-2">
+          {routeReference && !planned && !routePosition && <span>Waiting for driver GPS.</span>}
+          {routeReference && canRoute && !routeError && (routeLoading || remaining === null) && <span>Updating route…</span>}
+          {routeReference && !routeLoading && !routeError && remaining !== null && (
+            <span>{planned ? 'Planned pickup to drop-off route' : remaining.length ? 'Remaining route to drop-off' : 'At the drop-off end of the route'}</span>
+          )}
           {routeReference && routeError && <button type="button" className="underline" onClick={reloadRoute}>Road route unavailable. Retry</button>}
         </div>
       </Card>
 
-      <Card padded={false} className="flex flex-col p-3.5 sm:p-[18px] lg:h-[calc(100dvh-122px)]">
+      <Card padded={false} className="flex min-h-0 flex-col p-3 sm:p-[18px] lg:h-[calc(100dvh-122px)] lg:min-h-[420px]">
         <h2 className="px-1 pb-3 text-[16px] font-bold text-ink">Live status ticker</h2>
-        <Ticker requests={requests} teams={teams} pingTimes={pingTimes} selected={selected} onSelect={setSelected} branchShort={branchShort} />
+        <Ticker requests={requests} teams={teams} pingTimes={pingTimes} selected={selectedTrip?.id ?? null} onSelect={selectTrip} branchShort={branchShort} />
       </Card>
     </div>
   )
@@ -130,7 +162,7 @@ function Ticker({
   if (items.length === 0) return <p className="py-10 text-center text-[12px] text-ink-60">Nothing matches this filter.</p>
 
   return (
-    <ul className="-mx-1 min-h-0 flex-1 divide-y divide-ink-9 overflow-y-auto">
+    <ul className="-mx-1 min-h-0 flex-1 divide-y divide-ink-9 lg:overflow-y-auto">
       {items.map((r) => {
         const team = teams.find((t) => t.id === r.teamId)
         const stale = r.gpsStale === true
@@ -163,14 +195,14 @@ function Ticker({
           </>
         )
         const cls = cn(
-          'block w-full rounded-[16px] px-3 py-2.5 text-left transition hover:bg-ink-4',
+          'block min-h-11 w-full rounded-[16px] px-3 py-2.5 text-left transition hover:bg-ink-4',
           stale && 'bg-danger-12 hover:bg-danger-12',
           selected === r.id && 'bg-periwinkle-18',
         )
         return (
           <li key={r.id} className="border-ink-9 px-1 py-0.5">
             {onMap ? (
-              <button type="button" className={cls} onClick={() => onSelect(r.id)}>
+              <button type="button" className={cls} aria-pressed={selected === r.id} onClick={() => onSelect(r.id)}>
                 {body}
               </button>
             ) : (
