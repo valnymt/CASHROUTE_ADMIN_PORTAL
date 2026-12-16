@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Badge, Card, ErrorBlock, FilterDropdown, LoadingBlock, statusTone } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { fmtAge, fmtDateTime } from '@/lib/format'
 import { api } from '@/services/api'
+import { portalApi } from '@/services/httpApi'
 import { LIVE_STATUS_OPTIONS, useApi } from '@/store/data'
 import type { CashRequest, Team } from '@/types'
 import LiveMap from '../../components/LiveMap'
@@ -11,16 +12,16 @@ import LiveMap from '../../components/LiveMap'
 type Filter = 'all' | 'transit' | 'stale'
 
 export default function LiveMonitoring() {
-  const { data: requests, error, reload } = useApi(() => api.requests.list(), [], LIVE_STATUS_OPTIONS)
   const { data: branches } = useApi(() => api.branches.list())
   const { data: teams } = useApi(() => api.teams.list(), [], LIVE_STATUS_OPTIONS)
-  const { data: liveTrips, error: liveTripsError, reload: reloadLiveTrips } =
-    useApi(() => api.trips.live(), [], { pollMs: 3_000 })
 
   const { pathname } = useLocation()
   const [filter, setFilter] = useState<Filter>(() => pathname.endsWith('/stale-gps') ? 'stale' : 'all')
   const [selected, setSelected] = useState<string | null>(null)
-  const [now, setNow] = useState(Date.now())
+  const { data: requests, error, reload } = useApi(() => portalApi.monitor(filter), [filter], LIVE_STATUS_OPTIONS)
+  const { data: live, error: liveTripsError, reload: reloadLiveTrips } =
+    useApi(() => portalApi.live(filter), [filter], { pollMs: 3_000 })
+  const liveTrips = live?.trips
   const selectedTrip = liveTrips?.find(trip => trip.id === selected) ?? null
   const routePosition = selectedTrip?.currentLatitude != null && selectedTrip.currentLongitude != null
     ? [selectedTrip.currentLongitude, selectedTrip.currentLatitude].join(',') : ''
@@ -30,24 +31,12 @@ export default function LiveMonitoring() {
     return { reference: routeReference, position: routePosition, points: result?.geometry.coordinates ?? [] }
   }, [routeReference, routePosition, selectedTrip?.pickupVerified])
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 10_000)
-    return () => window.clearInterval(timer)
-  }, [])
-
   if (error) return <ErrorBlock error={error} onRetry={reload} />
   if (liveTripsError) return <ErrorBlock error={liveTripsError} onRetry={reloadLiveTrips} />
-  if (!requests || !branches || !teams || !liveTrips) return <LoadingBlock />
+  if (!requests || !branches || !teams || !live || !liveTrips) return <LoadingBlock />
 
   const pingTimes = new Map(liveTrips.map(trip => [trip.id, trip.lastPingAt]))
-  const isStale = (reference: string) => {
-    const ping = pingTimes.get(reference)
-    return !ping || now - Date.parse(ping) >= 120_000
-  }
-  const activeTrips = liveTrips.filter(trip => trip.status.toLowerCase() === 'in transit')
-  const staleCount = activeTrips.filter(trip => isStale(trip.id)).length
-  const mappedTrips = filter === 'all' ? liveTrips : activeTrips.filter(trip => (filter === 'stale') === isStale(trip.id))
-  const latestPing = liveTrips.map(trip => trip.lastPingAt).filter((at): at is string => !!at).sort().at(-1)
+  const { activeCount, staleCount, lastPingAt: latestPing } = live
   const branchShort = (id: string) => branches.find((b) => b.id === id)?.name.replace(' Branch', '').replace(' Cash Centre', '') ?? id
 
   return (
@@ -57,17 +46,17 @@ export default function LiveMonitoring() {
           <div>
             <h2 className="text-[16px] font-bold text-ink">Live tracking</h2>
             <p className="text-[11px] text-ink-60">
-              {activeTrips.length} in transit · {latestPing ? 'Last GPS ' + agoText(latestPing) : 'Waiting for GPS'}
+              {activeCount} in transit · {latestPing ? 'Last GPS ' + agoText(latestPing) : 'Waiting for GPS'}
             </p>
           </div>
           <FilterDropdown label="Map filter" value={filter} onChange={setFilter} defaultValue="all" options={[
-            { value: 'all', label: 'All · ' + activeTrips.length },
-            { value: 'transit', label: 'In Transit · ' + (activeTrips.length - staleCount) },
+            { value: 'all', label: 'All · ' + activeCount },
+            { value: 'transit', label: 'In Transit · ' + (activeCount - staleCount) },
             { value: 'stale', label: 'Stale GPS · ' + staleCount },
           ]} />
         </div>
         <div className="h-[600px] w-full overflow-hidden rounded-[22px] border border-white/95">
-          <LiveMap trips={mappedTrips} selectedTrip={selectedTrip}
+          <LiveMap trips={liveTrips} selectedTrip={selectedTrip}
             routeCoordinates={route?.reference === routeReference && route?.position === routePosition ? route.points : []} />
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 px-1 pt-2 text-[11px] text-ink-60">
@@ -80,8 +69,7 @@ export default function LiveMonitoring() {
 
       <Card padded={false} className="flex flex-col p-3.5 sm:p-[18px] lg:h-[calc(100dvh-122px)]">
         <h2 className="px-1 pb-3 text-[16px] font-bold text-ink">Live status ticker</h2>
-        <Ticker requests={requests} teams={teams} pingTimes={pingTimes} isStale={isStale}
-          filter={filter} selected={selected} onSelect={setSelected} branchShort={branchShort} />
+        <Ticker requests={requests} teams={teams} pingTimes={pingTimes} selected={selected} onSelect={setSelected} branchShort={branchShort} />
       </Card>
     </div>
   )
@@ -96,8 +84,7 @@ function routeText(r: CashRequest, branchShort: (id: string) => string) {
 function Ticker({
   requests,
   teams,
-  pingTimes, isStale,
-  filter,
+  pingTimes,
   selected,
   onSelect,
   branchShort,
@@ -105,23 +92,11 @@ function Ticker({
   requests: CashRequest[]
   teams: Team[]
   pingTimes: Map<string, string | null>
-  isStale: (reference: string) => boolean
-  filter: Filter
   selected: string | null
   onSelect: (id: string) => void
   branchShort: (id: string) => string
 }) {
-  const lastAt = (r: CashRequest) => r.timeline.at(-1)?.at ?? r.createdAt
   const items = requests
-    .filter((r) => ['In Transit', 'Assigned', 'Completed', 'Pending'].includes(r.status))
-    .filter((r) => r.status !== 'Pending' || r === requests.find((x) => x.status === 'Pending'))
-    .filter((r) => {
-      const stale = r.status === 'In Transit' && isStale(r.id)
-      if (filter === 'transit') return r.status === 'In Transit' && !stale
-      if (filter === 'stale') return stale
-      return true
-    })
-    .sort((a, b) => order(a) - order(b) || lastAt(b).localeCompare(lastAt(a)))
 
   if (items.length === 0) return <p className="py-10 text-center text-[12px] text-ink-60">Nothing matches this filter.</p>
 
@@ -129,7 +104,7 @@ function Ticker({
     <ul className="-mx-1 min-h-0 flex-1 divide-y divide-ink-9 overflow-y-auto">
       {items.map((r) => {
         const team = teams.find((t) => t.id === r.teamId)
-        const stale = r.status === 'In Transit' && isStale(r.id)
+        const stale = r.gpsStale === true
         const onMap = r.status === 'In Transit' || r.status === 'Assigned'
         const event = r.timeline.at(-1)
         const lastPing = pingTimes.get(r.id)
@@ -181,7 +156,6 @@ function Ticker({
   )
 }
 
-const order = (r: CashRequest) => ({ 'In Transit': 0, Assigned: 1, Completed: 1, Pending: 2 } as Record<string, number>)[r.status] ?? 3
 const agoText = (iso: string) => {
   const a = fmtAge(iso)
   return a === 'just now' ? a : `${a} ago`

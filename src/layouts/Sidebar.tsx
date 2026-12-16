@@ -5,8 +5,7 @@ import { IconBuilding, IconChart, IconHistory, IconCheckCircle, IconDoc, IconPin
 import ProfilePanel from '@/components/ProfilePanel'
 import { Avatar, IconButton } from '@/components/ui'
 import { cn } from '@/lib/cn'
-import { branchScope } from '@/lib/scope'
-import { api } from '@/services/api'
+import { portalApi } from '@/services/httpApi'
 import { useAuth } from '@/store/auth'
 import { LIVE_STATUS_OPTIONS, useApi } from '@/store/data'
 
@@ -26,8 +25,7 @@ export default function Sidebar({ onNavigate, onClose }: { onNavigate?: () => vo
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [profileOpen, setProfileOpen] = useState(false)
-  const { data: requests } = useApi(() => api.requests.list(), [], LIVE_STATUS_OPTIONS)
-  const { data: branches } = useApi(() => api.branches.list())
+  const { data: counts } = useApi(() => portalApi.counts(), [], LIVE_STATUS_OPTIONS)
 
   // Sidebar is scoped per role:
   //  - Super Admin → sees everything
@@ -37,9 +35,8 @@ export default function Sidebar({ onNavigate, onClose }: { onNavigate?: () => vo
   const isChecker = user?.role === 'Checker'
   const isMaker = user?.role === 'Maker'
 
-  const onRoad = requests?.filter((r) => r.status === 'In Transit').length
-  const scope = branches ? branchScope(user, branches) : null
-  const toReview = requests?.filter((r) => r.status === 'Pending' && (r.createdBy !== user?.id) && (!scope || r.branchId === scope)).length
+  const onRoad = counts?.onRoad
+  const toReview = counts?.toReview
 
   const live: NavItem = { to: '/live', label: 'Live Monitoring', Icon: IconPin, count: onRoad, countTone: 'lime' }
   const newRequest: NavItem = { to: '/requests/new', label: 'New Cash Request', Icon: IconPlus }

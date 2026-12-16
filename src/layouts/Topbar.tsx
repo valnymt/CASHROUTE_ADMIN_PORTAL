@@ -1,12 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { IconMapPin, IconMenu } from '@/components/icons'
 import { Badge, Modal } from '@/components/ui'
 import { fmtDateTime } from '@/lib/format'
-import { api } from '@/services/api'
+import { portalApi } from '@/services/httpApi'
 import { useApi } from '@/store/data'
 
-const STALE_THRESHOLD = 120_000
 
 export default function Topbar({
   crumbs,
@@ -19,32 +18,8 @@ export default function Topbar({
 }) {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
-  const [now, setNow] = useState(Date.now())
-
-  // Reuse the live trips API from LiveMonitoring.
-  const {
-    data: liveTrips,
-    error,
-    reload,
-  } = useApi(() => api.trips.live(), [], { pollMs: 3_000 })
-
-  // Update stale status periodically, even if GPS data hasn't changed.
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setNow(Date.now())
-    }, 10_000)
-
-    return () => window.clearInterval(timer)
-  }, [])
-
-  // Only count In Transit trips with missing or old GPS updates.
-  const staleTrips = (liveTrips ?? []).filter(trip => {
-    if (trip.status.toLowerCase() !== 'in transit') return false
-
-    if (!trip.lastPingAt) return true
-
-    return now - Date.parse(trip.lastPingAt) >= STALE_THRESHOLD
-  })
+  const { data: live, error, reload } = useApi(() => portalApi.live('stale'), [], { pollMs: 3_000 })
+  const staleTrips = live?.trips ?? []
 
   return (
     <header className="flex min-h-[56px] items-center gap-3">
@@ -109,7 +84,7 @@ export default function Topbar({
               Retry loading
             </button>
           </div>
-        ) : !liveTrips ? (
+        ) : !live ? (
           <p className="text-[12px] text-ink-60">
             Loading GPS information…
           </p>

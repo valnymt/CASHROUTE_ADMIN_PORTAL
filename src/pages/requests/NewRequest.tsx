@@ -1,16 +1,14 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button, Card, ErrorBlock, Input, LoadingBlock, PageHeader, Select, Textarea } from '@/components/ui'
 import { cn } from '@/lib/cn'
-import { COMPLETION_WINDOWS, completionLabel, isoDay } from '@/lib/format'
-import { branchScope } from '@/lib/scope'
+import { isoDay } from '@/lib/format'
+import { portalApi } from '@/services/httpApi'
 import { api, ApiError, type RequestInput } from '@/services/api'
 import { useAuth } from '@/store/auth'
 import { useApi, useInvalidate } from '@/store/data'
 import { useToast } from '@/store/toast'
 import type { Direction } from '@/types'
-
-const HQ_ID = 'HQ-001'
 
 const tomorrow = () => {
   const d = new Date()
@@ -29,19 +27,19 @@ export default function NewRequest() {
   const navigate = useNavigate()
   const invalidate = useInvalidate()
   const toast = useToast()
-  const { data: branches, error, reload } = useApi(() => api.branches.list())
+  const { data: options, error, reload } = useApi(() => portalApi.requestForm())
   const { data: existing, error: loadError } = useApi(() => (id ? api.requests.get(id) : Promise.resolve(null)), [id])
   // Branch Makers raise requests for their own branch only; HQ Makers pick any branch.
-  const scope = branches ? branchScope(user, branches) : null
+  const scope = options?.lockedBranch ?? null
 
   const blank = (): RequestInput & { amountText: string } => ({
     type: 'Deposit',
-    branchId: 'BR-001',
+    branchId: '',
     amount: 0,
     amountText: '',
     currency: 'MMK',
     date: tomorrow(),
-    slot: 'Within 3 hours',
+    slot: '',
     remarks: '',
   })
   const [form, setForm] = useState(blank)
@@ -50,8 +48,10 @@ export default function NewRequest() {
 
   // New request: preselect the Maker's own branch once branches load.
   useEffect(() => {
-    if (scope && !editing) setForm((f) => ({ ...f, branchId: scope }))
-  }, [scope, editing])
+    if (options && !editing) setForm(f => ({
+      ...f, branchId: f.branchId || options.defaultBranch, slot: f.slot || options.defaultWindow,
+    }))
+  }, [options, editing])
 
   // Edit mode: fill the form from the saved request once it loads.
   useEffect(() => {
@@ -68,16 +68,8 @@ export default function NewRequest() {
     })
   }, [existing])
 
-  const branchOptions = useMemo(
-    () =>
-      (branches ?? [])
-        .filter((b) => b.type === 'Branch' && (!scope || b.id === scope))
-        .map((b) => ({ value: b.id, label: `${b.name} (${b.code})${b.active ? '' : ' — inactive'}`, disabled: !b.active })),
-    [branches, scope],
-  )
-
   if (error || loadError) return <ErrorBlock error={(error ?? loadError)!} onRetry={reload} />
-  if (!branches || (editing && !existing)) return <LoadingBlock />
+  if (!options || (editing && !existing)) return <LoadingBlock />
 
   // Only the Maker who created a request may edit it, and only while it's Pending.
   const editBlocked =
@@ -89,9 +81,10 @@ export default function NewRequest() {
           : null
       : null
 
-  const name = (id: string) => branches.find((b) => b.id === id)?.name ?? '—'
-  const pickup = form.type === 'Deposit' ? name(form.branchId) : name(HQ_ID)
-  const dropoff = form.type === 'Deposit' ? name(HQ_ID) : name(form.branchId)
+  const branchName = options.branches.find(branch => branch.value === form.branchId)?.name ?? '—'
+  const hq = options.hqName ?? '—'
+  const pickup = form.type === 'Deposit' ? branchName : hq
+  const dropoff = form.type === 'Deposit' ? hq : branchName
 
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => {
     setForm((f) => ({ ...f, [k]: v }))
@@ -183,7 +176,7 @@ export default function NewRequest() {
               label="Branch"
               value={form.branchId}
               onChange={(e) => set('branchId', e.target.value)}
-              options={branchOptions}
+              options={options.branches}
               error={errors.branchId}
               disabled={!!scope}
               hint={scope ? 'Your branch — Makers can only request for their own branch' : undefined}
@@ -199,8 +192,8 @@ export default function NewRequest() {
               label="Complete within"
               value={form.slot}
               onChange={(e) => set('slot', e.target.value)}
-              options={COMPLETION_WINDOWS.map((w) => ({ value: w, label: completionLabel(w) }))}
-              placeholder={COMPLETION_WINDOWS.includes(form.slot as (typeof COMPLETION_WINDOWS)[number]) ? undefined : 'Select'}
+              options={options.windows}
+              placeholder={options.windows.some(window => window.value === form.slot) ? undefined : 'Select'}
               error={errors.slot}
             />
           </div>

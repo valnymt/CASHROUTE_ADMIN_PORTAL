@@ -7,6 +7,7 @@ import { cn } from '@/lib/cn'
 import { exportCsv, exportExcel } from '@/lib/export'
 import { fmtMoney, fmtMoneyShort, isoDay } from '@/lib/format'
 import { api } from '@/services/api'
+import { portalApi } from '@/services/httpApi'
 import { LIVE_STATUS_OPTIONS, useApi } from '@/store/data'
 import { branchScope } from '@/lib/scope'
 import { useAuth } from '@/store/auth'
@@ -114,7 +115,6 @@ function defaultFilters(): Filters {
 export default function Reports() {
   const navigate = useNavigate()
   const { user } = useAuth()
-  const { data: trips, error, reload } = useApi(() => api.trips.list(), [], LIVE_STATUS_OPTIONS)
   const { data: branches } = useApi(() => api.branches.list())
   const { data: teams } = useApi(() => api.teams.list(), [], LIVE_STATUS_OPTIONS)
   const scope = branches ? branchScope(user, branches) : null
@@ -125,75 +125,26 @@ export default function Reports() {
   const [weekPick, setWeekPick] = useState<string>(() => weekOptions[0]?.value ?? CUSTOM_RANGE)
 
   const branchName = (id: string) => branches?.find((b) => b.id === id)?.name.replace(' Branch', '') ?? id
-  const teamName = (id: string) => teams?.find((t) => t.id === id)?.name ?? id
-
-  const rows = useMemo(
-    () =>
-      (trips ?? [])
-        .filter(
-          (t) =>
-            t.date >= applied.from &&
-            t.date <= applied.to &&
-            (scope !== null ? t.branchId === scope : (!applied.branch || t.branchId === applied.branch)) &&
-            (!applied.type || t.type === applied.type) &&
-            (!applied.team || t.teamId === applied.team) &&
-            (!applied.status || (applied.status === 'on' ? t.onTime : !t.onTime)),
-        )
-        .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)),
-    [trips, applied],
-  )
-
-  const stats = useMemo(() => {
-    const n = rows.length
-    const amount = rows.reduce((s, t) => s + t.amount, 0)
-    const avg = n ? Math.round(rows.reduce((s, t) => s + t.durationMin, 0) / n) : 0
-    const onTime = n ? Math.round((rows.filter((t) => t.onTime).length / n) * 100) : 0
-
-    // Per weekday Mon–Fri (bank is closed Sat/Sun, so those bars are hidden).
-    // Carries count, amount, duration AND on-time / late split so both charts
-    // can reuse the same rollup.
-    const perDay = WEEKDAYS.map(() => ({ count: 0, amount: 0, dur: 0, on: 0, late: 0 }))
-    rows.forEach((t) => {
-      const i = (new Date(`${t.date}T00:00:00`).getDay() + 6) % 7
-      if (i < 5) {
-        perDay[i]!.count++
-        perDay[i]!.amount += t.amount
-        perDay[i]!.dur += t.durationMin
-        if (t.onTime) perDay[i]!.on++
-        else perDay[i]!.late++
-      }
-    })
-
-    // Per branch: trip count, total amount, deposit vs withdrawal split.
-    const perBranchMap = new Map<string, { count: number; amount: number; deposits: number; withdrawals: number }>()
-    rows.forEach((t) => {
-      const e = perBranchMap.get(t.branchId) ?? { count: 0, amount: 0, deposits: 0, withdrawals: 0 }
-      e.count++
-      e.amount += t.amount
-      if (t.type === 'Deposit') e.deposits++
-      else e.withdrawals++
-      perBranchMap.set(t.branchId, e)
-    })
-
-    return {
-      n,
-      amount,
-      avg,
-      onTime,
-      perDay,
-      perBranch: [...perBranchMap.entries()].sort((a, b) => b[1].amount - a[1].amount),
-    }
-  }, [rows])
+  const { data: report, loading, error, reload } = useApi(() => portalApi.report({
+    from: applied.from, to: applied.to, branch: applied.branch, type: applied.type,
+    team: applied.team, result: applied.status,
+  }), [applied], LIVE_STATUS_OPTIONS)
 
   if (error) return <ErrorBlock error={error} onRetry={reload} />
-  if (!trips || !branches || !teams) return <LoadingBlock />
-
-  const currency = rows[0]?.currency ?? 'MMK'
+  if (loading || !report || !branches || !teams) return <LoadingBlock />
+  const { rows, stats, currency } = report
 
   const exportData = (): [string[], (string | number)[][]] => [
     ['Request', 'Date', 'Branch', 'Type', 'Team', 'Currency', 'Amount', 'Duration (min)', 'Result'],
-    rows.map((t) => [t.id, t.date, branchName(t.branchId), t.type, teamName(t.teamId), t.currency, t.amount, t.durationMin, t.onTime ? 'On time' : 'Late']),
+    rows.map((t) => [t.id, t.date, t.branchName, t.type, t.teamName ?? 'Unassigned', t.currency, t.amount, t.durationMin ?? '', t.onTime ? 'On time' : 'Late']),
   ]
+  const openHistory = (filters: Record<string, string>) => {
+    const query = new URLSearchParams({
+      from: applied.from, to: applied.to, branch: applied.branch, type: applied.type,
+      team: applied.team, result: applied.status, status: 'Completed', ...filters,
+    })
+    navigate(`/history?${query}`)
+  }
   const fileBase = `cashroute-trips_${applied.from}_${applied.to}`
 
   const setF = (k: keyof Filters, v: string) => setDraft((d) => ({ ...d, [k]: v }))
@@ -335,12 +286,12 @@ export default function Reports() {
                   <span className="truncate text-[11px] text-ink-60">{branchName(id)}</span>
                   <button
                     type="button"
-                    onClick={() => navigate(`/history?q=${encodeURIComponent(branchName(id))}&from=${applied.from}&to=${applied.to}`)}
+                    onClick={() => openHistory({ branch: id })}
                     aria-label={`${branchName(id)} — see ${e.count} trips in Trip History`}
                     className="group relative block h-5 cursor-pointer rounded-full"
                   >
                     {/* The real bar — hover target. */}
-                    <span className="block h-2.5 rounded-full bg-gradient-to-r from-violet to-lavender transition group-hover:brightness-110 group-hover:shadow-glow-violet" style={{ width: `${(e.amount / stats.perBranch[0]![1].amount) * 100}%`, marginTop: 5 }} />
+                    <span className="block h-2.5 rounded-full bg-gradient-to-r from-violet to-lavender transition group-hover:brightness-110 group-hover:shadow-glow-violet" style={{ width: `${(e.amount / (stats.perBranch[0]![1].amount || 1)) * 100}%`, marginTop: 5 }} />
                     <ChartTip>
                       <p className="text-[11px] font-bold text-ink">{branchName(id)}</p>
                       <p className="mt-0.5 text-[13px] font-bold text-plum">{fmtMoney(e.amount, currency)}</p>
@@ -374,7 +325,7 @@ export default function Reports() {
                       <button
                         type="button"
                         disabled={total === 0}
-                        onClick={() => navigate(`/history?from=${applied.from}&to=${applied.to}&dow=${i}`)}
+                        onClick={() => openHistory({ dow: String(i) })}
                         aria-label={`${WEEKDAYS[i]} — see ${total} trips in Trip History`}
                         className="group relative block h-5 cursor-pointer disabled:cursor-default"
                       >

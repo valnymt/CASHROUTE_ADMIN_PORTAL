@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Button, ErrorBlock, FilterDropdown, LoadingBlock, PageHeader, SearchInput, StatusBadge } from '@/components/ui'
 import { DataTable, RowLink } from '@/components/ui/DataTable'
-import { api } from '@/services/api'
+import { portalApi } from '@/services/httpApi'
 import { useAuth } from '@/store/auth'
 import { useApi } from '@/store/data'
 import type { Branch } from '@/types'
@@ -17,18 +17,19 @@ export default function Branches() {
   const { user } = useAuth()
   const isReadOnly = user?.role === 'Checker' || user?.role === 'Maker'
 
-  const { data, error, reload } = useApi(() => api.branches.list())
   const [q, setQ] = useState('')
   const [status, setStatus] = useState<StatusFilter>('all')
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { id } = useParams()
+  const { data, error, reload } = useApi(() => portalApi.branches({ q: q.trim(), status }), [q, status])
+  const { data: editBranch } = useApi(() => id && !isReadOnly ? portalApi.branch(id) : Promise.resolve(null), [id, isReadOnly])
 
   // The modal is part of the URL: /branches/create and /branches/{id}/edit.
   // const editing: Branch | 'new' | null = pathname.endsWith('/create')
   //   ? 'new'
   //   : id
-  //     ? (data?.find((b) => b.id.toLowerCase() === id.toLowerCase()) ?? null)
+  //     ? (editBranch?.id.toLowerCase() === id.toLowerCase() ? editBranch : null)
   //     : null
   // The modal is part of the URL: /branches/create and /branches/{id}/edit.
   const canManageBranches = !isReadOnly
@@ -38,24 +39,13 @@ export default function Branches() {
     : pathname.endsWith('/create')
       ? 'new'
       : id
-        ? (data?.find((b) => b.id.toLowerCase() === id.toLowerCase()) ?? null)
+        ? (editBranch?.id.toLowerCase() === id.toLowerCase() ? editBranch : null)
         : null
   const setEditing = (b: Branch | 'new' | null) =>
     navigate(b === null ? '/branches' : b === 'new' ? '/branches/create' : `/branches/${b.id}/edit`)
 
-  const counts = useMemo(() => {
-    const d = data ?? []
-    return { all: d.length, active: d.filter((b) => b.active).length, inactive: d.filter((b) => !b.active).length }
-  }, [data])
-
-  const rows = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    return (data ?? []).filter(
-      (b) =>
-        (status === 'all' || (status === 'active') === b.active) &&
-        (!s || `${b.code} ${b.name} ${b.address} ${b.contactName}`.toLowerCase().includes(s)),
-    )
-  }, [data, q, status])
+  const counts = data?.counts ?? { all: 0, active: 0, inactive: 0 }
+  const rows = data?.rows ?? []
 
   return (
     <>

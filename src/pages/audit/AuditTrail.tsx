@@ -1,20 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Card, ErrorBlock, FilterDropdown, KeyValue, LoadingBlock, Modal, PageHeader, SearchInput, statusTone } from '@/components/ui'
 import { DataTable } from '@/components/ui/DataTable'
 import { DatePicker } from '@/components/ui/DatePicker'
-import { fmtDay, fmtIsoLocal, fmtTimeSec, isoDay } from '@/lib/format'
+import { fmtDay, fmtIsoLocal, fmtTimeSec } from '@/lib/format'
 import { api } from '@/services/api'
+import { portalApi } from '@/services/httpApi'
 import { LIVE_STATUS_OPTIONS, useApi } from '@/store/data'
 import type { AuditEvent, AuditLog, User } from '@/types'
 
 type Filter = 'all' | AuditEvent | 'App trip' | 'Login' | 'Logout'
-const APP_TRIP: AuditEvent[] = ['Team accepted', 'In Transit', 'Completed', 'Pickup arrival', 'Drop-off arrival',
-  'Pickup OTP verified', 'Drop-off OTP verified', 'Proof of delivery submitted']
-
 /** AP-09 · Audit Trail & System Logs (read-only). */
 export default function AuditTrail() {
-  const { data: logs, error, reload } = useApi(() => api.audit.list(), [], LIVE_STATUS_OPTIONS)
   const { data: users } = useApi(() => api.users.list())
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
@@ -26,18 +23,10 @@ export default function AuditTrail() {
 
   const userName = (id: string) => users?.find((u) => u.id === id)?.name ?? id
 
-  const rows = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    return [...(logs ?? [])]
-      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-      .filter((l) => filter === 'all' || (filter === 'App trip' ? APP_TRIP.includes(l.event) : l.event === filter))
-      .filter((l) => {
-        const day = isoDay(new Date(l.at))
-        return (!from || day >= from) && (!to || day <= to)
-      })
-      .filter((l) => !s || `${l.event} ${l.requestId} ${l.actor || userName(l.userId) || 'Actor not recorded'}`.toLowerCase().includes(s))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [logs, q, filter, from, to, users])
+  const { data: logs, error, reload } = useApi(
+    () => portalApi.audit({ q: q.trim(), event: filter, from, to }), [q, filter, from, to], LIVE_STATUS_OPTIONS,
+  )
+  const rows = logs ?? []
 
   const selected = rows.find((l) => l.id === selectedId) ?? rows[0]
 

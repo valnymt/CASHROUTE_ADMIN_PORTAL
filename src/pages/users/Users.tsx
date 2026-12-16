@@ -1,9 +1,8 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Button, ErrorBlock, FilterDropdown, Input, LoadingBlock, Modal, PageHeader, SearchInput, Select, StatusBadge, Toggle } from '@/components/ui'
 import { DataTable, RowLink } from '@/components/ui/DataTable'
-import { nextUserId } from '@/lib/ids'
-import { branchScope } from '@/lib/scope'
+import { portalApi } from '@/services/httpApi'
 import { api, ApiError, type UserInput } from '@/services/api'
 import { useAuth } from '@/store/auth'
 import { LIVE_STATUS_OPTIONS, useApi, useInvalidate } from '@/store/data'
@@ -12,7 +11,6 @@ import type { Role, User } from '@/types'
 import UsersTabs from './UsersTabs'
 
 type RoleFilter = 'all' | 'admin' | 'maker' | 'checker' | 'delivery'
-const ROLES: Role[] = ['Maker', 'Checker', 'Driver', 'Custodian']
 
 /** AP-03 · User Accounts + Add/Edit User modal. */
 export default function Users() {
@@ -20,7 +18,7 @@ export default function Users() {
   const { user } = useAuth()
   const isReadOnly = user?.role === 'Maker' || user?.role === 'Checker'
 
-  const { data: users, error, reload } = useApi(() => api.users.list())
+  const { data: users } = useApi(() => isReadOnly ? Promise.resolve([]) : api.users.list(), [isReadOnly])
   const { data: branches } = useApi(() => api.branches.list())
   const { data: teams } = useApi(() => api.teams.list(), [], LIVE_STATUS_OPTIONS)
   const [q, setQ] = useState('')
@@ -46,23 +44,7 @@ export default function Users() {
     return team ? `${branch} · ${team}` : branch
   }
 
-  // Branch Makers / Checkers only see users from their own branch.
-  // Delivery members (drivers/custodians) belonging to that same branch are shown too.
-  const isBranchScoped = user?.role === 'Maker' || user?.role === 'Checker'
-  const scope = branches ? branchScope(user, branches) : null
-  const rows = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    return (users ?? []).filter((u) => {
-      if (isBranchScoped && (!scope || u.branchId !== scope)) return false
-      const okRole =
-        role === 'all' ||
-        // (role === 'admin' && u.role === 'Super Admin') ||
-        (role === 'maker' && u.role === 'Maker') ||
-        (role === 'checker' && u.role === 'Checker') ||
-        (role === 'delivery' && (u.role === 'Driver' || u.role === 'Custodian'))
-      return okRole && (!s || `${u.name} ${u.username} ${u.id} ${u.email}`.toLowerCase().includes(s))
-    })
-  }, [users, q, role, scope])
+  const { data: rows, error, reload } = useApi(() => portalApi.users({ q: q.trim(), role }), [q, role])
 
   return (
     <>
@@ -96,11 +78,11 @@ export default function Users() {
 
       {error ? (
         <ErrorBlock error={error} onRetry={reload} />
-      ) : !users || (isBranchScoped && !branches) ? (
+      ) : !rows || !branches ? (
         <LoadingBlock />
       ) : (
         <DataTable
-          rows={[...rows].sort((a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime())}
+          rows={rows}
           rowKey={(u) => u.id}
           onRowClick={isReadOnly ? undefined : (u) => setEditing(u)}
           // Shows ~10 rows at a time; the rest scrolls inside the table and the header stays put.
@@ -125,8 +107,6 @@ export default function Users() {
         <UserForm
           key={editing === 'new' ? 'new' : editing.id}
           user={editing === 'new' ? null : editing}
-          branchOptions={(branches ?? []).map((b) => ({ value: b.id, label: b.name }))}
-          nextId={nextUserId(users ?? [])}
           onClose={() => setEditing(null)}
         />
       )}
@@ -136,13 +116,9 @@ export default function Users() {
 
 function UserForm({
   user,
-  branchOptions,
   onClose,
 }: {
   user: User | null
-  branchOptions: { value: string; label: string }[]
-  /** ID the new user will get (Add mode). */
-  nextId: string
   onClose: () => void
 }) {
   const invalidate = useInvalidate()
@@ -150,7 +126,9 @@ function UserForm({
   const [form, setForm] = useState<UserInput>(
     user ?? { name: '', role: '' as Role, mobile: '', email: '', status: 'Active', branchId: null, teamId: null },
   )
-  const [employeeId, setEmployeeId] = useState(user?.id ?? '')
+  const { data: options, error: optionsError, reload: reloadOptions } = useApi(portalApi.userForm)
+  const [employeeIdInput, setEmployeeId] = useState<string>()
+  const employeeId = employeeIdInput ?? user?.id ?? options?.nextId ?? ''
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -158,7 +136,7 @@ function UserForm({
   // Shown after a successful Reactivate so the Super Admin can read the
   // one-time password back to the user.
   const [reactivated, setReactivated] = useState<{ tempPassword: string; sentTo: string } | null>(null)
-  const isDelivery = form.role === 'Driver' || form.role === 'Custodian'
+  const isDelivery = options?.roles.some(role => role.value === form.role && role.delivery) ?? false
   /** Every new user gets a default password: portal roles sign in to the portal, delivery staff to the mobile app. */
   const needsPassword = !user
 
@@ -299,6 +277,7 @@ function UserForm({
       <form onSubmit={submit} className="grid gap-4" noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
           <Input label="Full name" placeholder="e.g. Amy Tan" value={form.name} onChange={(e) => set('name', e.target.value)} error={errors.name} required />
+          {optionsError && <ErrorBlock error={optionsError} onRetry={reloadOptions} />}
           {/* <Input label="Employee ID" placeholder="e.g. U-1234" value={employeeId} disabled hint={user ? undefined : 'Assigned automatically — this is the ID the new user will get'} />
            */}
           <Input
@@ -327,7 +306,7 @@ function UserForm({
           placeholder="Select role"
           value={form.role}
           onChange={(e) => set('role', e.target.value as Role)}
-          options={ROLES.map((r) => ({ value: r, label: r }))}
+          options={options?.roles ?? []}
           error={errors.role}
           required
         />
@@ -337,7 +316,7 @@ function UserForm({
             placeholder="Select branch"
             value={form.branchId ?? ''}
             onChange={(e) => set('branchId', e.target.value || null)}
-            options={branchOptions}
+            options={options?.branches ?? []}
             error={errors.branchId}
             required
           />

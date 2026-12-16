@@ -1,3 +1,4 @@
+import { portalApi } from '@/services/httpApi'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import MapPinPicker from '@/components/MapPinPicker'
 import { Badge, Button, Input, Modal, StatusBadge } from '@/components/ui'
@@ -38,7 +39,7 @@ const EMPTY: BranchInput = {
 export default function BranchForm({ branch, onClose }: { branch: Branch | null; onClose: () => void }) {
   const invalidate = useInvalidate()
   const toast = useToast()
-  const { data: directory } = useApi(() => api.branches.directory())
+  const { data: directory } = useApi(portalApi.unregisteredBranches)
   const { data: branches } = useApi(() => api.branches.list())
 
   const [form, setForm] = useState<BranchInput>(branch ?? EMPTY)
@@ -119,7 +120,7 @@ export default function BranchForm({ branch, onClose }: { branch: Branch | null;
   }
 
   /** Branches in the bank directory that aren't in the portal yet (registered ones are already working). */
-  const unregistered = useMemo(() => (directory ?? []).filter((d) => !d.registered), [directory])
+  const unregistered = useMemo(() => directory ?? [], [directory])
 
   /** Fill the form from a directory entry. */
   const applyDirectory = (d: DirectoryBranch) => {
