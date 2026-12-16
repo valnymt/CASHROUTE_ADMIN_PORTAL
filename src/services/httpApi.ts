@@ -1,5 +1,5 @@
-import type { Trip, User } from '@/types'
-import { ApiError, type Api, type LiveTrip } from './types'
+import type { AuditLog, Branch, CashRequest, Currency, RequestStatus, Role, Team, Trip, User } from '@/types'
+import { ApiError, type Api, type DirectoryBranch, type LiveTrip } from './types'
 
 /**
  * Real implementation against the separate Laravel backend
@@ -66,6 +66,77 @@ const get = <T>(p: string): Promise<T> => {
 }
 const post = <T>(p: string, b?: unknown) => request<T>('POST', p, b)
 const put = <T>(p: string, b?: unknown) => request<T>('PUT', p, b)
+
+export type PortalHistoryRow = Pick<CashRequest, 'id' | 'date' | 'branchId' | 'teamId' | 'type' | 'amount' | 'currency'> & {
+  status: RequestStatus
+  hasTrip: boolean
+  branchName: string
+  teamName: string | null
+  durationMin: number | null
+  onTime: boolean | null
+}
+
+type PortalReport = {
+  rows: PortalHistoryRow[]
+  currency: Currency
+  stats: {
+    n: number
+    amount: number
+    avg: number
+    onTime: number
+    perDay: { count: number; amount: number; dur: number; on: number; late: number }[]
+    perBranch: [string, { count: number; amount: number; deposits: number; withdrawals: number }][]
+  }
+}
+
+function queryPath(path: string, filters: Record<string, string>) {
+  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== ''))
+  return query.size ? `${path}?${query}` : path
+}
+
+export const portalApi = {
+  branches: (filters: Record<string, string>) => get<{ rows: Branch[]; counts: { all: number; active: number; inactive: number } }>(
+    queryPath('/branches', { ...filters, metadata: '1' }),
+  ),
+  branch: (id: string) => get<Branch>(`/branches/${encodeURIComponent(id)}`),
+  users: (filters: Record<string, string>) => get<User[]>(queryPath('/users', { ...filters, portal: '1' })),
+  teams: (member = '') => get<Team[]>(queryPath('/teams', { portal: '1', member })),
+  requestForm: () => get<{
+    branches: { value: string; label: string; name: string; disabled: boolean }[]
+    hqName: string | null
+    lockedBranch: string | null
+    defaultBranch: string
+    defaultWindow: string
+    windows: { value: string; label: string }[]
+  }>('/portal/request-form'),
+  userForm: () => get<{
+    nextId: string
+    roles: { value: Role; label: string; delivery: boolean }[]
+    branches: { value: string; label: string }[]
+  }>('/portal/user-form'),
+  teamForm: (filters: Record<string, string>) => get<{
+    suggestedName: string
+    lockedBranch: string | null
+    branches: { value: string; label: string }[]
+    members: (User & { canLead: boolean })[]
+    mix: { drivers: number; custodians: number }
+    minimum: { drivers: number; custodians: number }
+  }>(queryPath('/portal/team-form', filters)),
+  unregisteredBranches: () => get<DirectoryBranch[]>('/branch-directory?unregistered=1'),
+  assignmentTeams: (id: string) => get<(Team & { canTake: boolean; driverCount: number; custodianCount: number })[]>(
+    `/portal/requests/${encodeURIComponent(id)}/teams`,
+  ),
+  monitor: (gps: string) => get<CashRequest[]>(queryPath('/requests', { view: 'monitor', gps })),
+  live: (gps: string) => get<{ trips: LiveTrip[]; activeCount: number; staleCount: number; lastPingAt: string | null }>(
+    queryPath('/trips/live', { gps, metadata: '1' }),
+  ),
+  counts: () => get<{ onRoad: number; toReview: number }>('/portal/counts'),
+  requests: (filters: Record<string, string>) => get<CashRequest[]>(queryPath('/requests', { ...filters, view: 'requests' })),
+  approvals: (filters: Record<string, string>) => get<{ rows: CashRequest[]; counts: Record<string, number> }>(queryPath('/portal/approvals', filters)),
+  audit: (filters: Record<string, string>) => get<AuditLog[]>(queryPath('/audit-logs', filters)),
+  history: (filters: Record<string, string>) => get<PortalHistoryRow[]>(queryPath('/portal/history', filters)),
+  report: (filters: Record<string, string>) => get<PortalReport>(queryPath('/portal/reports', filters)),
+}
 
 export const httpApi: Api = {
   auth: {

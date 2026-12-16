@@ -1,3 +1,4 @@
+import { portalApi } from '@/services/httpApi'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import MapPinPicker from '@/components/MapPinPicker'
 import { Badge, Button, Input, Modal, StatusBadge } from '@/components/ui'
@@ -46,7 +47,7 @@ export default function BranchForm({
 }) {
   const invalidate = useInvalidate()
   const toast = useToast()
-  const { data: directory } = useApi(() => api.branches.directory())
+  const { data: directory } = useApi(portalApi.unregisteredBranches)
   const { data: branches } = useApi(() => api.branches.list())
 
   const [form, setForm] = useState<BranchInput>(branch ?? EMPTY)

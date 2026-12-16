@@ -6,7 +6,7 @@ import { Avatar, Badge, Button, Card, Drawer, ErrorBlock, KeyValue, LoadingBlock
 import { cn } from '@/lib/cn'
 import { fmtDate, fmtDateTime, fmtMoney } from '@/lib/format'
 import { branchScope } from '@/lib/scope'
-import { teamBranchId } from '@/lib/teams'
+import { portalApi } from '@/services/httpApi'
 import { api, ApiError } from '@/services/api'
 import { useAuth } from '@/store/auth'
 import { LIVE_STATUS_OPTIONS, useApi, useInvalidate } from '@/store/data'
@@ -364,16 +364,13 @@ function AssignDrawer({
   const [busy, setBusy] = useState(false)
   const isReassign = request.status === 'Assigned'
   const currentTeamId = request.teamId
-  // Only confirmed, available teams can take a delivery — plus, while reassigning,
-  // the currently-assigned team is also a valid pick (reassign no-ops to the same team
-  // are blocked server-side, so we just don't highlight it as selectable).
-  const canTake = (t: Team) => t.confirmed && (t.status === 'Available' || t.id === currentTeamId)
-  // Only teams from the request's branch can take it.
-  const sorted = [...teams]
-    .filter((t) => t.id !== currentTeamId && teamBranchId(t.memberIds, users) === request.branchId)
-    .sort((a, b) => Number(!canTake(a)) - Number(!canTake(b)))
-  const firstFree = sorted.find(canTake)?.id ?? null
-  const chosen = teamId ?? firstFree
+  const { data: candidates, error, reload } = useApi(
+    () => open ? portalApi.assignmentTeams(request.id) : Promise.resolve([]),
+    [open, request.id], LIVE_STATUS_OPTIONS,
+  )
+  const sorted = candidates ?? []
+  const firstFree = sorted.find(team => team.canTake)?.id ?? null
+  const chosen = sorted.some(team => team.id === teamId && team.canTake) ? teamId : firstFree
 
   const assign = async () => {
     if (!chosen) return
@@ -392,12 +389,8 @@ function AssignDrawer({
     }
   }
 
-  const describe = (t: Team) => {
-    const roles = t.memberIds.map((id) => users.find((u) => u.id === id)?.role)
-    const d = roles.filter((r) => r === 'Driver').length
-    const c = roles.filter((r) => r === 'Custodian').length
-    return `${d} Driver${d === 1 ? '' : 's'} · ${c} Custodian${c === 1 ? '' : 's'}`
-  }
+  const describe = (team: (typeof sorted)[number]) =>
+    `${team.driverCount} Driver${team.driverCount === 1 ? '' : 's'} · ${team.custodianCount} Custodian${team.custodianCount === 1 ? '' : 's'}`
 
   const currentTeamName = teams.find((t) => t.id === currentTeamId)?.name
 
@@ -426,14 +419,15 @@ function AssignDrawer({
           ✓ {request.id} approved. Select an available {branchName} team to add the delivery to its notification inbox.
         </p>
       )}
-      {sorted.length === 0 && (
+      {error && <ErrorBlock error={error} onRetry={reload} />}
+      {!error && candidates && sorted.length === 0 && (
         <p className="mt-4 rounded-[16px] bg-amber-16 px-3.5 py-3 text-[12px] font-semibold text-amber">
           {branchName} has no other delivery team. Create one under Users & Teams → Delivery Teams.
         </p>
       )}
       <ul role="radiogroup" aria-label="Delivery team" className="mt-4 flex flex-col gap-3">
         {sorted.map((t) => {
-          const free = canTake(t)
+          const free = t.canTake
           const on = chosen === t.id
           return (
             <li key={t.id}>
@@ -460,7 +454,7 @@ function AssignDrawer({
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className="block text-[14px] font-bold text-ink">{t.name}</span>
                   <span className="block truncate text-[11px] text-ink-60">
-                    {free ? describe(t) : `On trip — ${t.currentRequestId ?? ''}`}
+                    {free ? describe(t) : t.currentRequestId ? `On trip · ${t.currentRequestId}` : 'Unavailable for assignment'}
                   </span>
                 </span>
                 <StatusBadge status={t.status} />

@@ -50,6 +50,10 @@ export interface Team {
   /** Request currently being delivered when status is "On trip". */
   currentRequestId: string | null
   memberIds: string[]
+  branchId?: string | null
+  driverCount?: number
+  custodianCount?: number
+  minimum?: { drivers: number; custodians: number }
   leaderId?: string | null
   /** Confirmed = checked to have at least 1 driver + 2 custodians; only confirmed teams can be assigned. Any member change makes it a draft again. */
   confirmed: boolean
@@ -89,6 +93,8 @@ export interface CashRequest {
   teamId: string | null
   /** True while a Checker can still swap the delivery team (Assigned, driver hasn't accepted). */
   canReassign?: boolean
+  isReassigned?: boolean
+  gpsStale?: boolean
   rejectReason: string | null
   /** Set when the request is cancelled (Maker withdrawal or Checker cancel). */
   cancelReason?: string | null

@@ -1,13 +1,12 @@
 import { useState, type DragEvent } from 'react'
 import { Avatar, Badge, Button, Card, ErrorBlock, Input, LoadingBlock, Modal, PageHeader, Select, StatusBadge } from '@/components/ui'
 import { cn } from '@/lib/cn'
-import { branchScope } from '@/lib/scope'
-import { TEAM_MIN, teamBranchError, teamBranchId, teamMix, teamRuleError } from '@/lib/teams'
 import { api, ApiError } from '@/services/api'
+import { portalApi } from '@/services/httpApi'
 import { LIVE_STATUS_OPTIONS, useApi, useInvalidate } from '@/store/data'
 import { useToast } from '@/store/toast'
 import { useAuth } from '@/store/auth'
-import type { Branch, Team, User } from '@/types'
+import type { Team, User } from '@/types'
 import UsersTabs from './UsersTabs'
 
 /** AP-03 · Delivery Teams — group drivers/custodians into operational units. */
@@ -16,26 +15,29 @@ export default function Teams() {
   const { user } = useAuth()
   const isReadOnly = user?.role === 'Maker' || user?.role === 'Checker'
 
-  const { data: teams, error, reload } = useApi(() => api.teams.list(), [], LIVE_STATUS_OPTIONS)
-  const { data: users } = useApi(() => api.users.list())
+  const { data: teams, error, reload } = useApi(() => portalApi.teams(), [], LIVE_STATUS_OPTIONS)
+  const { data: users, error: usersError, reload: reloadUsers } = useApi(() => portalApi.users({ role: 'delivery' }), [], LIVE_STATUS_OPTIONS)
+  const { data: unassigned, error: unassignedError, reload: reloadUnassigned } = useApi(
+    () => portalApi.users({ role: 'delivery', unassigned: '1' }), [], LIVE_STATUS_OPTIONS,
+  )
   const { data: branches } = useApi(() => api.branches.list())
   const invalidate = useInvalidate()
   const toast = useToast()
   const [editing, setEditing] = useState<Team | 'new' | null>(null)
   const [dropTarget, setDropTarget] = useState<string | null>(null)
   const [addFor, setAddFor] = useState<User | null>(null)
+  const { data: targetTeams, loading: targetTeamsLoading, error: targetTeamsError, reload: reloadTargetTeams } = useApi(
+    () => addFor ? portalApi.teams(addFor.id) : Promise.resolve([]), [addFor?.id], LIVE_STATUS_OPTIONS,
+  )
 
-  if (error) return <ErrorBlock error={error} onRetry={reload} />
-  if (!teams || !users || !branches) return <LoadingBlock />
+  const loadError = error ?? usersError ?? unassignedError
+  if (loadError) return <ErrorBlock error={loadError} onRetry={() => { reload(); reloadUsers(); reloadUnassigned() }} />
+  if (!teams || !users || !branches || !unassigned) return <LoadingBlock />
 
   // Branch Makers / Checkers only see teams + delivery members from their own branch.
-  const scope = branchScope(user, branches)
-  const visibleTeams = scope ? teams.filter((t) => teamBranchId(t.memberIds, users) === scope) : teams
-  const delivery = users.filter((u) => (u.role === 'Driver' || u.role === 'Custodian') && (!scope || u.branchId === scope))
-  const unassigned = delivery.filter((u) => !teams.some((t) => t.memberIds.includes(u.id)))
   const byId = (id: string) => users.find((u) => u.id === id)
   const branchName = (id: string | null | undefined) => (id ? (branches.find((b) => b.id === id)?.name ?? id) : 'No branch')
-  const teamBranch = (t: Team) => teamBranchId(t.memberIds, users)
+  const teamBranch = (t: Team) => t.branchId
 
   const moveTo = async (userId: string, team: Team) => {
     if (team.memberIds.includes(userId)) return
@@ -60,11 +62,6 @@ export default function Teams() {
 
   /** Lock the team in once it has at least 1 driver + 2 custodians. */
   const confirmTeam = async (team: Team) => {
-    const rule = teamRuleError(team.memberIds, users)
-    if (rule) {
-      toast(`${team.name}: ${rule}`, 'error')
-      return
-    }
     try {
       await api.teams.update(team.id, { name: team.name, memberIds: team.memberIds, confirmed: true })
       invalidate()
@@ -103,7 +100,7 @@ export default function Teams() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {visibleTeams.map((t) => {
+        {teams.map((t) => {
           // A team out on a delivery is locked: no drag in/out, no remove, no edit.
           const locked = t.status === 'On trip'
           return (
@@ -115,8 +112,7 @@ export default function Teams() {
                 </p>
                 <div className="mt-1 mb-3 flex items-center justify-between">
                   <span className="text-[11px] text-ink-60">
-                    {teamMix(t.memberIds, users).drivers}/{TEAM_MIN.Driver} driver · {teamMix(t.memberIds, users).custodians}/
-                    {TEAM_MIN.Custodian} custodians
+                    {t.driverCount}/{t.minimum?.drivers} driver · {t.custodianCount}/{t.minimum?.custodians} custodians
                   </span>
                   {t.confirmed ? (
                     <Badge tone={t.status === 'On trip' ? 'violet' : 'lime'}>{t.status}</Badge>
@@ -221,11 +217,7 @@ export default function Teams() {
       {editing && !isReadOnly && (
         <TeamForm
           team={editing === 'new' ? null : editing}
-          delivery={delivery}
-          teams={teams}
-          branches={branches}
-          initialBranch={editing === 'new' ? null : teamBranch(editing)}
-          suggestedBranch={scope}
+
           onClose={() => setEditing(null)}
         />
       )}
@@ -238,10 +230,11 @@ export default function Teams() {
         subtitle={addFor ? `Only teams from ${branchName(addFor.branchId)} (or empty teams) are listed` : undefined}
       >
         <ul className="flex flex-col gap-2 pb-2">
-          {addFor && !teams.some((t) => !t.memberIds.length || teamBranch(t) === addFor.branchId) && (
+          {targetTeamsError && <ErrorBlock error={targetTeamsError} onRetry={reloadTargetTeams} />}
+          {addFor && !targetTeamsLoading && !targetTeamsError && targetTeams?.length === 0 && (
             <li className="py-4 text-center text-[12px] text-ink-38">No team from this branch yet. Create one first.</li>
           )}
-          {teams.filter((t) => addFor && (!t.memberIds.length || teamBranch(t) === addFor.branchId)).map((t) => (
+          {!targetTeamsLoading && !targetTeamsError && targetTeams?.map((t) => (
             <li key={t.id}>
               <button
                 type="button"
@@ -307,53 +300,34 @@ function MemberRow({ user, branch, onRemove, isLeader }: {
   )
 }
 
-function TeamForm({
-  team,
-  delivery,
-  teams,
-  branches,
-  initialBranch,
-  suggestedBranch,
-  onClose,
-}: {
-  team: Team | null
-  delivery: User[]
-  teams: Team[]
-  branches: Branch[]
-  initialBranch: string | null
-  suggestedBranch: string | null
-  onClose: () => void
-}) {
+function TeamForm({ team, onClose }: { team: Team | null; onClose: () => void }) {
   const invalidate = useInvalidate()
   const toast = useToast()
-  const [name, setName] = useState(team?.name ?? `Team ${String.fromCharCode(65 + teams.length)}`)
+  const [nameInput, setName] = useState<string>()
   const [members, setMembers] = useState<string[]>(team?.memberIds ?? [])
-  const [leaderId, setLeaderId] = useState(
-    delivery.some((person) => person.id === team?.leaderId && person.role === 'Custodian' && person.status === 'Active')
-      ? team?.leaderId ?? ''
-      : '',
+  const [leaderId, setLeaderId] = useState(team?.leaderId ?? '')
+  const [branchInput, setBranchId] = useState<string>()
+  const selected = members.join(',')
+  const { data: options, loading: optionsLoading, error: optionsError, reload: reloadOptions } = useApi(
+    () => portalApi.teamForm({ team: team?.id ?? '', branch: branchInput ?? '', selected }),
+    [team?.id, branchInput, selected],
   )
-  const [branchId, setBranchId] = useState(initialBranch ?? suggestedBranch ?? '')
+  const branchId = branchInput ?? team?.branchId ?? options?.lockedBranch ?? ''
+  const name = nameInput ?? team?.name ?? options?.suggestedName ?? ''
   const [error, setError] = useState<string>()
   const [ruleError, setRuleError] = useState<string>()
   const [busy, setBusy] = useState(false)
 
-  // Only the chosen branch's people who aren't already in another team (plus this team's own members).
-  const pickable = delivery.filter((u) => {
-    const t = teams.find((x) => x.memberIds.includes(u.id))
-    return u.branchId === branchId && (!t || t.id === team?.id)
-  })
-  const branchOptions = branches
-    .filter((b) => b.active && delivery.some((u) => u.branchId === b.id) &&
-      (!suggestedBranch || b.id === suggestedBranch))
-    .map((b) => ({ value: b.id, label: `${b.name} (${b.code})` }))
+  const pickable = options?.members ?? []
+  const branchOptions = options?.branches ?? []
   const pickBranch = (id: string) => {
     setBranchId(id)
     setMembers([])
     setLeaderId('')
     setRuleError(undefined)
   }
-  const mix = teamMix(members, delivery)
+  const mix = options?.mix
+  const minimum = options?.minimum
   const toggle = (id: string) => {
     if (id === leaderId && members.includes(id)) setLeaderId('')
     setRuleError(undefined)
@@ -361,13 +335,8 @@ function TeamForm({
   }
 
   const save = async (confirmed: boolean) => {
-    const rule = !branchId
-      ? 'Select a branch.'
-      : !leaderId
-        ? 'Select a custodian as team lead.'
-        : (teamBranchError(members, delivery) ?? (confirmed ? teamRuleError(members, delivery) : null))
-    if (rule) {
-      setRuleError(rule)
+    if (!branchId) {
+      setRuleError('Select a branch.')
       return
     }
     setBusy(true)
@@ -391,16 +360,16 @@ function TeamForm({
       open
       onClose={onClose}
       title={team ? `Edit ${team.name}` : 'Create Team'}
-      subtitle={`Select a branch and its members, then choose one custodian as team lead. To confirm, select at least ${TEAM_MIN.Driver} driver and ${TEAM_MIN.Custodian} custodians. People already in another team aren't listed.`}
+      subtitle="Select a branch and its members, then choose one custodian as team lead."
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="ghost" onClick={() => save(false)} disabled={busy}>
+          <Button variant="ghost" onClick={() => save(false)} disabled={busy || optionsLoading || !options}>
             Save draft
           </Button>
-          <Button onClick={() => save(true)} loading={busy}>
+          <Button onClick={() => save(true)} loading={busy} disabled={optionsLoading || !options}>
             Save &amp; confirm
           </Button>
         </>
@@ -410,7 +379,7 @@ function TeamForm({
         <Input label="Team name" value={name} onChange={(e) => setName(e.target.value)} error={error} />
         <Select
           label="Branch"
-          placeholder={suggestedBranch ? 'Your branch' : 'Select branch'}
+          placeholder="Select branch"
           value={branchId}
           onChange={(e) => pickBranch(e.target.value)}
           options={branchOptions}
@@ -418,15 +387,18 @@ function TeamForm({
           required
         />
         <div className="flex flex-wrap items-center gap-2 text-[12px] font-semibold">
-          <Badge tone={mix.drivers >= TEAM_MIN.Driver ? 'lime' : 'neutral'}>
-            Driver {mix.drivers}/{TEAM_MIN.Driver}
-          </Badge>
-          <Badge tone={mix.custodians >= TEAM_MIN.Custodian ? 'lime' : 'neutral'}>
-            Custodians {mix.custodians}/{TEAM_MIN.Custodian}
-          </Badge>
+          {mix && minimum && <>
+            <Badge tone={mix.drivers >= minimum.drivers ? 'lime' : 'neutral'}>
+              Driver {mix.drivers}/{minimum.drivers}
+            </Badge>
+            <Badge tone={mix.custodians >= minimum.custodians ? 'lime' : 'neutral'}>
+              Custodians {mix.custodians}/{minimum.custodians}
+            </Badge>
+          </>}
           {ruleError && <span className="text-danger">{ruleError}</span>}
         </div>
-        {branchId && pickable.length === 0 && (
+        {optionsError && <ErrorBlock error={optionsError} onRetry={reloadOptions} />}
+        {branchId && !optionsLoading && !optionsError && pickable.length === 0 && (
           <p className="text-[12px] text-ink-60">No unassigned drivers or custodians at this branch. Add them in User Accounts first.</p>
         )}
         <ul className="-mr-2 grid max-h-[340px] gap-2 overflow-y-auto pr-2 sm:grid-cols-2">
@@ -447,7 +419,7 @@ function TeamForm({
                     <span className="block text-[10px] text-ink-60">{u.role}</span>
                   </span>
                 </label>
-                {on && u.role === 'Custodian' && u.status === 'Active' && (
+                {on && u.canLead && (
                   <button type="button" role="switch" aria-checked={leaderId === u.id}
                     aria-label={`Team lead for ${u.name}`}
                     disabled={busy}

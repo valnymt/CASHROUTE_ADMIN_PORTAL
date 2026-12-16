@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Badge, ErrorBlock, FilterDropdown, LoadingBlock, PageHeader, SearchInput, StatusBadge } from '@/components/ui'
 import { DataTable, RowLink } from '@/components/ui/DataTable'
 import { fmtDay, fmtMoney } from '@/lib/format'
-import { branchScope } from '@/lib/scope'
+import { portalApi } from '@/services/httpApi'
 import { api } from '@/services/api'
 import { useAuth } from '@/store/auth'
 import { LIVE_STATUS_OPTIONS, useApi } from '@/store/data'
@@ -15,7 +15,6 @@ type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled'
 export default function Requests() {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const { data: requests, error, reload } = useApi(() => api.requests.list(), [], LIVE_STATUS_OPTIONS)
   const { data: branches } = useApi(() => api.branches.list())
   const { data: users } = useApi(() => api.users.list())
   const [q, setQ] = useState('')
@@ -25,28 +24,10 @@ export default function Requests() {
   const branchShort = (id: string) => branches?.find((b) => b.id === id)?.name.replace(' Branch', '') ?? id
   const creator = (id: string) => (id === user?.id ? `${user.name} (you)` : (users?.find((u) => u.id === id)?.name ?? id))
 
-  const rows = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    if (user?.role === 'Maker' && !branches) return []
-    const makerBranch = user?.role === 'Maker' && branches ? branchScope(user, branches) : null
-    return [...(requests ?? [])]
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .filter((r) => !makerBranch || r.branchId === makerBranch)
-      .filter((r) => scope === 'all' || r.createdBy === user?.id)
-      .filter((r) =>
-        ['Pending', 'Approved', 'Rejected', 'Cancelled'].includes(r.status)
-      )
-      .filter(
-        (r) =>
-          status === 'all' ||
-          (status === 'pending' && r.status === 'Pending') ||
-          (status === 'approved' && r.status === 'Approved') ||
-          (status === 'rejected' && r.status === 'Rejected') ||
-          (status === 'cancelled' && r.status === 'Cancelled'),
-      )
-      .filter((r) => !s || `${r.id} ${branchShort(r.branchId)} ${r.type}`.toLowerCase().includes(s))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requests, q, scope, status, branches, user])
+  const { data: requests, error, reload } = useApi(
+    () => portalApi.requests({ q: q.trim(), scope, status }), [q, scope, status], LIVE_STATUS_OPTIONS,
+  )
+  const rows = requests ?? []
 
   return (
     <>
