@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => {
     },
     // URL path the built app is served from. `npm run dev` always uses "/".
     // For XAMPP set VITE_BASE_PATH=/CashRoute/CashRoute_Admin_Portal/dist/ in .env.
-    base: mode === 'production' ? (env.VITE_BASE_PATH ?? '/') : '/',
+    base: mode === 'production' || mode === 'vercel' ? (env.VITE_BASE_PATH ?? '/') : '/',
     server: { port: 5173 },
   }
 })

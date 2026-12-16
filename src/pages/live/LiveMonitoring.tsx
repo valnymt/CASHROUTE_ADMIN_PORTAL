@@ -9,25 +9,11 @@ import { useLiveLocation } from '@/services/useLiveLocation'
 import { LIVE_STATUS_OPTIONS, useApi } from '@/store/data'
 import type { CashRequest, Team } from '@/types'
 import LiveMap from '../../components/LiveMap'
+import { remainingRoute } from './remainingRoute'
 
 type Filter = 'all' | 'transit' | 'stale'
 type Point = [number, number]
 type RoadRoute = { reference: string; pickupVerified?: boolean; points: Point[] }
-
-function nearRoute([longitude, latitude]: Point, points: Point[]) {
-  const longitudeScale = 111_320 * Math.cos(latitude * Math.PI / 180)
-  return points.some(([lng, lat], index) => {
-    const next = points[index + 1]
-    if (!next) return false
-    const x = (longitude - lng) * longitudeScale
-    const y = (latitude - lat) * 111_320
-    const dx = (next[0] - lng) * longitudeScale
-    const dy = (next[1] - lat) * 111_320
-    const length = dx * dx + dy * dy
-    const progress = length ? Math.max(0, Math.min(1, (x * dx + y * dy) / length)) : 0
-    return Math.hypot(x - progress * dx, y - progress * dy) <= 50
-  })
-}
 
 export default function LiveMonitoring() {
   const { data: branches } = useApi(() => api.branches.list())
@@ -59,7 +45,7 @@ export default function LiveMonitoring() {
     if (!routeReference || !routePosition) return null
     const pickupVerified = selectedTrip?.pickupVerified
     const previous = roadRoute.current
-    if (previous?.reference === routeReference && previous.pickupVerified === pickupVerified && nearRoute(routePosition, previous.points)) {
+    if (previous?.reference === routeReference && previous.pickupVerified === pickupVerified && remainingRoute(routePosition, previous.points) !== null) {
       return previous
     }
     const result = await api.trips.route(routeReference, routePosition.join(','))
@@ -78,6 +64,8 @@ export default function LiveMonitoring() {
   const { activeCount, staleCount } = live
   const latestPing = liveTrips.reduce((latest, trip) =>
     Date.parse(trip.lastPingAt ?? '') > Date.parse(latest ?? '1970-01-01') ? trip.lastPingAt : latest, live.lastPingAt)
+  const remaining = routePosition && route && route.reference === routeReference &&
+    route.pickupVerified === selectedTrip?.pickupVerified ? remainingRoute(routePosition, route.points) : null
   const branchShort = (id: string) => branches.find((b) => b.id === id)?.name.replace(' Branch', '').replace(' Cash Centre', '') ?? id
 
   return (
@@ -98,12 +86,12 @@ export default function LiveMonitoring() {
         </div>
         <div className="h-[600px] w-full overflow-hidden rounded-[22px] border border-white/95">
           <LiveMap trips={liveTrips} selectedTrip={selectedTrip}
-            routeCoordinates={route && route.reference === routeReference && route.pickupVerified === selectedTrip?.pickupVerified ? route.points : []} />
+            routeCoordinates={remaining ?? []} />
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 px-1 pt-2 text-[11px] text-ink-60">
           {routeReference && !routePosition && <span>Waiting for the first GPS position.</span>}
-          {routeReference && routePosition && routeLoading && <span>Updating route…</span>}
-          {routeReference && routePosition && !routeLoading && !routeError && <span>Road route to {selectedTrip?.pickupVerified ? 'drop-off' : 'pickup'}</span>}
+          {routeReference && routePosition && !routeError && (routeLoading || remaining === null) && <span>Updating route…</span>}
+          {routeReference && routePosition && !routeLoading && !routeError && remaining !== null && <span>Road route to {selectedTrip?.pickupVerified ? 'drop-off' : 'pickup'}</span>}
           {routeReference && routeError && <button type="button" className="underline" onClick={reloadRoute}>Road route unavailable. Retry</button>}
         </div>
       </Card>
