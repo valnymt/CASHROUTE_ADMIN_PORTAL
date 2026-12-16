@@ -26,8 +26,8 @@ export function vehicleMotion(initial: Point, ping: string | null, draw: (point:
         cancel()
         const start = current
         target = next
-        // Android uploads roughly every 10–12 seconds. Don't replay a long GPS outage.
-        const duration = interval > 20_000 ? 1000 : Math.min(12_000, Math.max(1000, interval))
+        // Keep interpolation short so the marker catches up to the latest GPS fix.
+        const duration = Math.min(1500, Math.max(350, interval))
         function animate(at: number) {
             const t = Math.max(0, Math.min(1, (at - now) / duration))
             current = t === 1 ? next : [
