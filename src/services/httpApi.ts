@@ -127,7 +127,9 @@ export const portalApi = {
     `/portal/requests/${encodeURIComponent(id)}/teams`,
   ),
   monitor: (gps: string) => get<CashRequest[]>(queryPath('/requests', { view: 'monitor', gps })),
-  live: (gps: string) => get<{ trips: LiveTrip[]; activeCount: number; staleCount: number; lastPingAt: string | null }>(
+  authorizeLocation: (socketId: string, channelName: string) =>
+    post<{ auth: string }>('/broadcasting/auth', { socket_id: socketId, channel_name: channelName }),
+  live: (gps: string) => get<{ trips: LiveTrip[]; activeCount: number; staleCount: number; lastPingAt: string | null; locationChannel?: string | null }>(
     queryPath('/trips/live', { gps, metadata: '1' }),
   ),
   counts: () => get<{ onRoad: number; toReview: number }>('/portal/counts'),

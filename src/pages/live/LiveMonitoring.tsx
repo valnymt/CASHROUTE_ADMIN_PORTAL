@@ -1,15 +1,33 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Badge, Card, ErrorBlock, FilterDropdown, LoadingBlock, statusTone } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { fmtAge, fmtDateTime } from '@/lib/format'
 import { api } from '@/services/api'
 import { portalApi } from '@/services/httpApi'
+import { useLiveLocation } from '@/services/useLiveLocation'
 import { LIVE_STATUS_OPTIONS, useApi } from '@/store/data'
 import type { CashRequest, Team } from '@/types'
 import LiveMap from '../../components/LiveMap'
 
 type Filter = 'all' | 'transit' | 'stale'
+type Point = [number, number]
+type RoadRoute = { reference: string; pickupVerified?: boolean; points: Point[] }
+
+function nearRoute([longitude, latitude]: Point, points: Point[]) {
+  const longitudeScale = 111_320 * Math.cos(latitude * Math.PI / 180)
+  return points.some(([lng, lat], index) => {
+    const next = points[index + 1]
+    if (!next) return false
+    const x = (longitude - lng) * longitudeScale
+    const y = (latitude - lat) * 111_320
+    const dx = (next[0] - lng) * longitudeScale
+    const dy = (next[1] - lat) * 111_320
+    const length = dx * dx + dy * dy
+    const progress = length ? Math.max(0, Math.min(1, (x * dx + y * dy) / length)) : 0
+    return Math.hypot(x - progress * dx, y - progress * dy) <= 50
+  })
+}
 
 export default function LiveMonitoring() {
   const { data: branches } = useApi(() => api.branches.list())
@@ -19,24 +37,47 @@ export default function LiveMonitoring() {
   const [filter, setFilter] = useState<Filter>(() => pathname.endsWith('/stale-gps') ? 'stale' : 'all')
   const [selected, setSelected] = useState<string | null>(null)
   const { data: requests, error, reload } = useApi(() => portalApi.monitor(filter), [filter], LIVE_STATUS_OPTIONS)
+  const [locationChannel, setLocationChannel] = useState<string | null>(null)
+  const { connected, fixes } = useLiveLocation(locationChannel)
   const { data: live, error: liveTripsError, reload: reloadLiveTrips } =
-    useApi(() => portalApi.live(filter), [filter], { pollMs: 3_000 })
-  const liveTrips = live?.trips
+    useApi(() => portalApi.live(filter), [filter], { pollMs: connected ? 10_000 : 2_000 })
+  useEffect(() => {
+    setLocationChannel(live?.locationChannel ?? null)
+  }, [live?.locationChannel])
+  const liveTrips = live?.trips.flatMap(trip => {
+    const fix = fixes.get(trip.id)
+    if (!fix || Date.parse(fix.recordedAt) <= Date.parse(trip.lastPingAt ?? '1970-01-01')) return [trip]
+    if (filter === 'stale') return Date.now() - Date.parse(fix.recordedAt) < 120_000 ? [] : [trip]
+    return [{ ...trip, currentLatitude: fix.latitude, currentLongitude: fix.longitude, lastPingAt: fix.recordedAt }]
+  })
   const selectedTrip = liveTrips?.find(trip => trip.id === selected) ?? null
-  const routePosition = selectedTrip?.currentLatitude != null && selectedTrip.currentLongitude != null
-    ? [selectedTrip.currentLongitude, selectedTrip.currentLatitude].join(',') : ''
+  const routePosition: Point | null = selectedTrip?.currentLatitude != null && selectedTrip.currentLongitude != null
+    ? [selectedTrip.currentLongitude, selectedTrip.currentLatitude] : null
+  const roadRoute = useRef<RoadRoute | null>(null)
   const routeReference = selectedTrip?.status.toLowerCase() === 'in transit' ? selectedTrip.id : undefined
   const { data: route, loading: routeLoading, error: routeError, reload: reloadRoute } = useApi(async () => {
-    const result = routeReference && routePosition ? await api.trips.route(routeReference, routePosition) : null
-    return { reference: routeReference, position: routePosition, points: result?.geometry.coordinates ?? [] }
-  }, [routeReference, routePosition, selectedTrip?.pickupVerified])
+    if (!routeReference || !routePosition) return null
+    const pickupVerified = selectedTrip?.pickupVerified
+    const previous = roadRoute.current
+    if (previous?.reference === routeReference && previous.pickupVerified === pickupVerified && nearRoute(routePosition, previous.points)) {
+      return previous
+    }
+    const result = await api.trips.route(routeReference, routePosition.join(','))
+    return { reference: routeReference, pickupVerified, points: result?.geometry.coordinates ?? [] }
+  }, [routeReference, Boolean(routePosition), selectedTrip?.pickupVerified], { pollMs: routeReference && routePosition ? 5_000 : undefined })
+
+  useEffect(() => {
+    roadRoute.current = route ?? null
+  }, [route])
 
   if (error) return <ErrorBlock error={error} onRetry={reload} />
   if (liveTripsError) return <ErrorBlock error={liveTripsError} onRetry={reloadLiveTrips} />
   if (!requests || !branches || !teams || !live || !liveTrips) return <LoadingBlock />
 
   const pingTimes = new Map(liveTrips.map(trip => [trip.id, trip.lastPingAt]))
-  const { activeCount, staleCount, lastPingAt: latestPing } = live
+  const { activeCount, staleCount } = live
+  const latestPing = liveTrips.reduce((latest, trip) =>
+    Date.parse(trip.lastPingAt ?? '') > Date.parse(latest ?? '1970-01-01') ? trip.lastPingAt : latest, live.lastPingAt)
   const branchShort = (id: string) => branches.find((b) => b.id === id)?.name.replace(' Branch', '').replace(' Cash Centre', '') ?? id
 
   return (
@@ -57,12 +98,12 @@ export default function LiveMonitoring() {
         </div>
         <div className="h-[600px] w-full overflow-hidden rounded-[22px] border border-white/95">
           <LiveMap trips={liveTrips} selectedTrip={selectedTrip}
-            routeCoordinates={route?.reference === routeReference && route?.position === routePosition ? route.points : []} />
+            routeCoordinates={route && route.reference === routeReference && route.pickupVerified === selectedTrip?.pickupVerified ? route.points : []} />
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 px-1 pt-2 text-[11px] text-ink-60">
           {routeReference && !routePosition && <span>Waiting for the first GPS position.</span>}
           {routeReference && routePosition && routeLoading && <span>Updating route…</span>}
-          {routeReference && routePosition && !routeLoading && !routeError && <span>Road route from the latest GPS position to {selectedTrip?.pickupVerified ? 'drop-off' : 'pickup'}</span>}
+          {routeReference && routePosition && !routeLoading && !routeError && <span>Road route to {selectedTrip?.pickupVerified ? 'drop-off' : 'pickup'}</span>}
           {routeReference && routeError && <button type="button" className="underline" onClick={reloadRoute}>Road route unavailable. Retry</button>}
         </div>
       </Card>
