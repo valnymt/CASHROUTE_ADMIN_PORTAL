@@ -12,6 +12,7 @@ node_modules/
 # .env.production holds the public settings used by `npm run build` so the
 # committed dist/ is identical for everyone (no secrets, safe to track).
 !.env.production
+!.env.vercel
 
 # logs
 *.log

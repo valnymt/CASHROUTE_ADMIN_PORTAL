@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Navigate, Outlet, matchPath, useLocation } from 'react-router-dom'
 import Backdrop from '@/components/Backdrop'
+import ProfilePanel from '@/components/ProfilePanel'
 import { LoadingBlock } from '@/components/ui'
 import { DEMO_PASSWORD } from '@/lib/seed'
 import { USE_MOCK_API } from '@/services/api'
@@ -43,6 +44,11 @@ export default function AppLayout() {
   const [autoLogin, setAutoLogin] = useState<'idle' | 'pending' | 'failed'>('idle')
   const { pathname } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const openProfile = () => {
+    setMenuOpen(false)
+    setProfileOpen(true)
+  }
 
   useEffect(() => setMenuOpen(false), [pathname])
 
@@ -120,7 +126,7 @@ export default function AppLayout() {
       <div className="flex min-h-dvh gap-5 p-3 sm:p-4 lg:p-6">
         {/* Desktop: sticky sidebar that fills the viewport height, matching the right-side pane. */}
         <div className="sticky top-6 hidden h-[calc(100dvh-48px)] shrink-0 lg:block">
-          <Sidebar />
+          <Sidebar onOpenProfile={openProfile} />
         </div>
 
         {/* Mobile / tablet: slide-in drawer */}
@@ -128,7 +134,7 @@ export default function AppLayout() {
           <div className="fixed inset-0 z-50 lg:hidden">
             <div className="animate-fade-in absolute inset-0 bg-[rgba(66,24,105,0.4)]" onClick={() => setMenuOpen(false)} />
             <div className="animate-slide-in-left absolute inset-y-3 left-3">
-              <Sidebar onNavigate={() => setMenuOpen(false)} onClose={() => setMenuOpen(false)} />
+              <Sidebar onNavigate={() => setMenuOpen(false)} onClose={() => setMenuOpen(false)} onOpenProfile={openProfile} />
             </div>
           </div>
         )}
@@ -140,6 +146,7 @@ export default function AppLayout() {
           </main>
         </div>
       </div>
+      <ProfilePanel open={profileOpen} onClose={() => setProfileOpen(false)} />
     </IdleTimeoutProvider>
   )
 }

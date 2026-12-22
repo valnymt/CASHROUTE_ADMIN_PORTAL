@@ -16,7 +16,7 @@ function locationMarker(kind: 'vehicle' | 'pickup' | 'dropoff', tripId: string) 
     element.className = 'grid h-9 w-9 cursor-pointer place-items-center rounded-full'
     const dot = document.createElement('span')
     if (kind === 'vehicle') {
-        element.setAttribute('aria-label', 'Live location for ' + tripId)
+        element.setAttribute('aria-label', 'Driver location for ' + tripId)
         element.style.backgroundColor = 'rgba(33, 150, 243, 0.2)'
         element.style.zIndex = '1'
         dot.className = 'h-4 w-4 rounded-full border-2 border-white bg-[#2196f3]'
@@ -92,6 +92,7 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
                     },
                 ],
             },
+            cooperativeGestures: window.matchMedia('(pointer: coarse)').matches,
             center: [96.1951, 16.8661],
             zoom: 13,
         })
@@ -220,6 +221,7 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
     // Focus the camera on the selected trip.
     const currentLat = selectedTrip?.currentLatitude
     const currentLng = selectedTrip?.currentLongitude
+    const pickupVerified = selectedTrip?.pickupVerified
 
     useEffect(() => {
         const map = mapRef.current
@@ -241,8 +243,9 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
             points.push([Number(currentLng), Number(currentLat)])
         }
 
-        // Pickup location
+        // After pickup, frame the driver and remaining stop.
         if (
+            !pickupVerified &&
             pickupLat != null &&
             pickupLng != null &&
             Number.isFinite(Number(pickupLat)) &&
@@ -263,8 +266,8 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
 
         if (points.length === 0) return
 
-        // Only refit when the selected trip changes
-        const focusKey = `${selectedTripId}`
+        // Refit for a different trip, a new leg, or the first driver fix.
+        const focusKey = `${selectedTripId}:${Boolean(pickupVerified)}:${currentLat != null && currentLng != null}`
 
         if (cameraFocusRef.current === focusKey) return
 
@@ -281,13 +284,10 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
 
                 points.forEach(point => bounds.extend(point))
 
+                const { clientWidth, clientHeight } = map.getContainer()
+                const padding = Math.min(80, Math.round(Math.min(clientWidth, clientHeight) * 0.15))
                 map.fitBounds(bounds, {
-                    padding: {
-                        top: 80,
-                        bottom: 80,
-                        left: 80,
-                        right: 80,
-                    },
+                    padding,
                     maxZoom: 16,
                     duration: 1000,
                 })
@@ -304,7 +304,7 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
                 map.off('load', focusCamera)
             }
         }
-    }, [selectedTripId, currentLat, currentLng, pickupLat, pickupLng, dropoffLat, dropoffLng,])
+    }, [selectedTripId, currentLat, currentLng, pickupLat, pickupLng, dropoffLat, dropoffLng, pickupVerified])
 
     useEffect(() => {
         const map = mapRef.current
@@ -318,7 +318,7 @@ export default function LiveMap({ trips = [], selectedTrip = null, routeCoordina
     return (
         <div
             ref={mapContainer}
-            style={{ width: '100%', height: '100%', minHeight: 600 }}
+            className="h-full w-full"
         />
     )
 }

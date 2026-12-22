@@ -95,6 +95,11 @@
   box-shadow: var(--shadow-glass);
 }
 
+/* The sidebar sits over the map on narrow screens and needs a solid surface. */
+.portal-sidebar {
+  background-color: #faf9ff;
+}
+
 /* Used by modals, drawers and popover menus. Solid enough that text behind
    doesn't bleed through, with a stronger shadow for depth. */
 @utility glass-strong {

@@ -48,6 +48,7 @@ export interface LiveTrip {
   id: string
   status: string
   pickupVerified?: boolean
+  dropoffVerifiedAt?: string | null
   currentLatitude: number | null
   currentLongitude: number | null
   lastPingAt: string | null
@@ -121,7 +122,7 @@ export interface Api {
   trips: {
     list(): Promise<Trip[]>
     live(): Promise<LiveTrip[]>
-    route(reference: string, position: string): Promise<{ geometry: { coordinates: [number, number][] } } | null>
+    route(reference: string, position: string, planned?: boolean): Promise<{ geometry: { coordinates: [number, number][] } } | null>
     detail(reference: string): Promise<Trip | null>
     proofImageUrl(reference: string, image: number | 'signature'): string
   }

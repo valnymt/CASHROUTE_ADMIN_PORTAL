@@ -1,8 +1,7 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { useState, type ComponentType, type SVGProps } from 'react'
+import type { ComponentType, SVGProps } from 'react'
 import Logo from '@/components/Logo'
 import { IconBuilding, IconChart, IconHistory, IconCheckCircle, IconDoc, IconPin, IconPlus, IconUsers, IconX } from '@/components/icons'
-import ProfilePanel from '@/components/ProfilePanel'
 import { Avatar, IconButton } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { portalApi } from '@/services/httpApi'
@@ -20,11 +19,10 @@ interface NavItem {
   end?: boolean
 }
 
-export default function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onClose?: () => void }) {
+export default function Sidebar({ onNavigate, onClose, onOpenProfile }: { onNavigate?: () => void; onClose?: () => void; onOpenProfile: () => void }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const [profileOpen, setProfileOpen] = useState(false)
   const { data: counts } = useApi(() => portalApi.counts(), [], LIVE_STATUS_OPTIONS)
 
   // Sidebar is scoped per role:
@@ -82,7 +80,7 @@ export default function Sidebar({ onNavigate, onClose }: { onNavigate?: () => vo
   }
 
   return (
-    <nav aria-label="Main" className="glass flex h-full w-[260px] flex-col overflow-hidden rounded-[28px] px-3">
+    <nav aria-label="Main" className="glass portal-sidebar flex h-full w-[260px] flex-col overflow-hidden rounded-[28px] px-3">
       <div className="sidebar-scroll flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2 pt-5 pb-4">
         <div className="flex items-start justify-between px-1.5 pb-2">
           <Logo />
@@ -143,7 +141,7 @@ export default function Sidebar({ onNavigate, onClose }: { onNavigate?: () => vo
         {user && (
           <button
             type="button"
-            onClick={() => { onNavigate?.(); setProfileOpen(true) }}
+            onClick={onOpenProfile}
             className="flex w-full shrink-0 items-center gap-2.5 rounded-[22px] px-1.5 py-2 text-left transition hover:bg-white"
             aria-label="Open profile"
           >
@@ -162,7 +160,6 @@ export default function Sidebar({ onNavigate, onClose }: { onNavigate?: () => vo
           Log out
         </button>
       </div>
-      <ProfilePanel open={profileOpen} onClose={() => setProfileOpen(false)} />
     </nav>
   )
 }

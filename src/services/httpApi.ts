@@ -186,7 +186,9 @@ export const httpApi: Api = {
   trips: {
     list: () => get('/trips'),
     live: () => get<LiveTrip[]>('/trips/live'),
-    route: (reference, position) => get<{ geometry: { coordinates: [number, number][] } } | null>(`/trips/${encodeURIComponent(reference)}/route?position=${encodeURIComponent(position)}`),
+    route: (reference, position, planned) => get<{ geometry: { coordinates: [number, number][] } } | null>(
+      queryPath(`/trips/${encodeURIComponent(reference)}/route`, { position, planned: planned ? '1' : '' }),
+    ),
     detail: (reference) => get<Trip>(`/trips/${encodeURIComponent(reference)}`)
       .catch((error: ApiError) => error.status === 404 ? null : Promise.reject(error)),
     proofImageUrl: (reference, image) => `${BASE}/trips/${encodeURIComponent(reference)}/proof-of-delivery/${image}`,

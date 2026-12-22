@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build:vercel",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://aa78opz4-laravel-cashroute-adminporta.apps-2.websson.cloud/api/:path*"
+    },
+    {
+      "source": "/sanctum/csrf-cookie",
+      "destination": "https://aa78opz4-laravel-cashroute-adminporta.apps-2.websson.cloud/sanctum/csrf-cookie"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
