@@ -11,6 +11,7 @@ import { portalApi } from '@/services/httpApi'
 import { LIVE_STATUS_OPTIONS, useApi } from '@/store/data'
 import { branchScope } from '@/lib/scope'
 import { useAuth } from '@/store/auth'
+import { CalendarRange } from 'lucide-react'
 
 interface Filters {
   from: string
@@ -192,66 +193,101 @@ export default function Reports() {
       {/* relative + z-20 so the DatePicker popovers float above the KPI cards below
           (each glass card is its own stacking context because of backdrop-filter). */}
       <Card padded={false} className="relative z-20 p-4">
+
         <form
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.6fr_1fr_1fr_1fr_1fr_auto] xl:items-start"
+          className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault()
             setApplied(draft)
           }}
         >
-          {/* Week picker in the normal case; falls back to From/To when "Custom range" is chosen. */}
-          <div className="sm:col-span-2 xl:col-span-1">
-            {customMode ? (
-              <div className="grid grid-cols-2 gap-2">
-                <DatePicker label="From" placeholder="Start date" value={draft.from} max={draft.to} onChange={(v) => setF('from', v)} rangeStart={draft.from} rangeEnd={draft.to} clearable={false} />
-                <DatePicker label="To" placeholder="End date" value={draft.to} min={draft.from} onChange={(v) => setF('to', v)} rangeStart={draft.from} rangeEnd={draft.to} clearable={false} align="right" />
-              </div>
-            ) : (
-              <SelectMenu
-                label="Week"
-                value={weekPick}
-                onChange={pickWeek}
-                options={[...weekOptions.map((w) => ({ value: w.value, label: w.label })), { value: CUSTOM_RANGE, label: 'Custom range…' }]}
-                placeholder="Pick a week"
-              />
-            )}
-            {!customMode && currentWeek && (
-              <p className="mt-1.5 flex items-center gap-2 text-[11px] text-ink-60">
-                <span>{currentWeek.rangeText}</span>
-                <span>·</span>
-                <span>{activeDays === 5 ? 'Full business week' : `${activeDays} of 5 business days`}</span>
-                <button type="button" onClick={() => pickWeek(CUSTOM_RANGE)} className="ml-auto font-bold text-violet hover:underline">
-                  Custom range
-                </button>
-              </p>
-            )}
-            {customMode && (
-              <p className="mt-1.5 text-[11px] text-ink-60">
-                <button type="button" onClick={() => pickWeek(weekOptions[0]!.value)} className="font-bold text-violet hover:underline">
-                  ← Back to weekly picker
-                </button>
-              </p>
-            )}
-          </div>
-          <SelectMenu
-            label="Branch"
-            value={scope !== null ? scope : draft.branch}
-            onChange={(v) => setF('branch', v)}
-            placeholder="All branches"
-            options={branches
-              .filter((b) => b.type === 'Branch' && (scope === null || b.id === scope))
-              .map((b) => ({ value: b.id, label: b.name }))}
-            disabled={scope !== null}
-          />
-          <SelectMenu label="Type" value={draft.type} onChange={(v) => setF('type', v)} placeholder="All types" options={[{ value: 'Deposit', label: 'Deposit' }, { value: 'Withdrawal', label: 'Withdrawal' }]} />
-          <SelectMenu label="Status" value={draft.status} onChange={(v) => setF('status', v)} placeholder="All" options={[{ value: 'on', label: 'On time' }, { value: 'late', label: 'Late' }]} />
-          <SelectMenu label="Team" value={draft.team} onChange={(v) => setF('team', v)} placeholder="All teams" options={teams.map((t) => ({ value: t.id, label: t.name }))} />
-          <div className="flex gap-2 xl:pt-7">
-            <Button type="submit" className="flex-1 xl:flex-none">
+          {/* First row: Week, Custom Range, Apply and Reset */}
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:items-end">
+
+            {/* Week filter */}
+            <div className="min-w-0">
+              {customMode ? (
+                <DatePicker
+                  label="From"
+                  placeholder="Start date"
+                  value={draft.from}
+                  max={draft.to}
+                  onChange={(v) => setF('from', v)}
+                  rangeStart={draft.from}
+                  rangeEnd={draft.to}
+                  clearable={false}
+                />
+              ) : (
+                <>
+                  <SelectMenu
+                    label="Week"
+                    value={weekPick}
+                    onChange={pickWeek}
+                    options={[
+                      ...weekOptions.map((w) => ({
+                        value: w.value,
+                        label: w.label,
+                      })),
+                      { value: CUSTOM_RANGE, label: 'Custom range…' },
+                    ]}
+                    placeholder="Pick a week"
+                  />
+
+                  {currentWeek && (
+                    <p className="mt-1.5 text-[11px] text-ink-60">
+                      {currentWeek.rangeText}
+                      {' · '}
+                      {activeDays === 5
+                        ? 'Full business week'
+                        : `${activeDays} of 5 business days`}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Custom Range / To date */}
+            <div className="min-w-0">
+              {customMode ? (
+                <DatePicker
+                  label="To"
+                  placeholder="End date"
+                  value={draft.to}
+                  min={draft.from}
+                  onChange={(v) => setF('to', v)}
+                  rangeStart={draft.from}
+                  rangeEnd={draft.to}
+                  clearable={false}
+                  align="right"
+                />
+              ) : (
+                <>
+                  <label className="mb-1.5 block text-sm font-medium text-ink-60">
+                    Custom range
+                  </label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="w-full justify-center"
+                    onClick={() => pickWeek(CUSTOM_RANGE)}
+                  >
+                    <CalendarRange className="size-4" />
+                    Choose dates
+                  </Button>
+                </>
+              )}
+            </div>
+
+            {/* Apply */}
+            <Button type="submit" className="w-full xl:w-auto">
               Apply
             </Button>
+
+            {/* Reset */}
             <Button
+              type="button"
               variant="ghost"
+              className="w-full xl:w-auto"
               onClick={() => {
                 const d = defaultFilters()
                 setDraft(d)
@@ -262,7 +298,57 @@ export default function Reports() {
               Reset
             </Button>
           </div>
+
+          {/* Second row: Other filters */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+
+            <SelectMenu
+              label="Branch"
+              value={scope !== null ? scope : draft.branch}
+              onChange={(v) => setF('branch', v)}
+              placeholder="All branches"
+              options={branches
+                .filter((b) => b.type === 'Branch' && (scope === null || b.id === scope))
+                .map((b) => ({ value: b.id, label: b.name }))}
+              disabled={scope !== null}
+            />
+
+            <SelectMenu
+              label="Type"
+              value={draft.type}
+              onChange={(v) => setF('type', v)}
+              placeholder="All types"
+              options={[
+                { value: 'Deposit', label: 'Deposit' },
+                { value: 'Withdrawal', label: 'Withdrawal' },
+              ]}
+            />
+
+            <SelectMenu
+              label="Status"
+              value={draft.status}
+              onChange={(v) => setF('status', v)}
+              placeholder="All"
+              options={[
+                { value: 'on', label: 'On time' },
+                { value: 'late', label: 'Late' },
+              ]}
+            />
+
+            <SelectMenu
+              label="Team"
+              value={draft.team}
+              onChange={(v) => setF('team', v)}
+              placeholder="All teams"
+              options={teams.map((t) => ({
+                value: t.id,
+                label: t.name,
+              }))}
+            />
+
+          </div>
         </form>
+
       </Card>
 
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
