@@ -12,7 +12,7 @@ export default function UsersTabs() {
       className={({ isActive }) =>
         cn(
           'rounded-[20px] px-4 py-2 text-[12px] font-bold transition',
-          isActive ? 'bg-gradient-to-r from-violet to-violet-2 text-white shadow-violet' : 'text-ink-60 hover:text-ink',
+          isActive ? 'bg-gradient-to-r from-violet to-violet-2 text-white' : 'text-ink-60 hover:text-ink',
         )
       }
     >

@@ -204,7 +204,7 @@ export default function NewRequest() {
             <Button variant="ghost" onClick={() => (editing ? navigate(`/requests/${id}`) : setForm(blank()))}>
               Cancel
             </Button>
-            <Button type="submit" loading={busy} disabled={!isMaker || isSuperAdmin || !!editBlocked}>
+            <Button type="submit" loading={busy} disabled={!isMaker || isSuperAdmin || !!editBlocked} className="text-white disabled:text-white">
               {editing ? 'Save changes' : 'Submit for approval'}
             </Button>
           </div>
