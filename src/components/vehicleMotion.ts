@@ -1,11 +1,16 @@
 type Point = [number, number]
 
-export function vehicleMotion(initial: Point, ping: string | null, draw: (point: Point) => void) {
+export function vehicleMotion(
+    initial: Point,
+    ping: string | null,
+    draw: (point: Point) => void
+) {
     let current = initial
     let target = initial
     let lastPing = Date.parse(ping ?? '')
     let received = performance.now()
     let frame: number | undefined
+
     const cancel = () => {
         if (frame !== undefined) cancelAnimationFrame(frame)
         frame = undefined
@@ -13,31 +18,56 @@ export function vehicleMotion(initial: Point, ping: string | null, draw: (point:
 
     function update(next: Point, timestamp: string | null) {
         const time = Date.parse(timestamp ?? '')
-        if (time < lastPing) return
-        const unchanged = next[0] === target[0] && next[1] === target[1]
-        if (unchanged && (!Number.isFinite(time) || time === lastPing)) return
+
+        if (Number.isFinite(time) && Number.isFinite(lastPing) && time < lastPing) {
+            return
+        }
+
+        const unchanged =
+            next[0] === target[0] && next[1] === target[1]
+
+        if (unchanged && (!Number.isFinite(time) || time === lastPing)) {
+            return
+        }
 
         const now = performance.now()
-        const interval = time > lastPing ? time - lastPing : now - received
-        lastPing = time
+
+        const interval =
+            Number.isFinite(time) && Number.isFinite(lastPing) && time > lastPing
+                ? time - lastPing
+                : now - received
+
+        lastPing = Number.isFinite(time) ? time : lastPing
         received = now
+
         if (unchanged) return
 
         cancel()
+
         const start = current
         target = next
-        // Keep interpolation short so the marker catches up to the latest GPS fix.
-        const duration = Math.min(650, Math.max(250, interval))
+
+        // Animate across most of the GPS update interval.
+        const duration = Math.min(4500, Math.max(500, interval * 0.9))
+
         function animate(at: number) {
             const t = Math.max(0, Math.min(1, (at - now) / duration))
+
+            // Smooth acceleration and deceleration.
+            const eased = t * t * (3 - 2 * t)
+
             current = t === 1 ? next : [
-                start[0] + (next[0] - start[0]) * t,
-                start[1] + (next[1] - start[1]) * t,
+                start[0] + (next[0] - start[0]) * eased,
+                start[1] + (next[1] - start[1]) * eased,
             ]
+
             draw(current)
+
             frame = t < 1 ? requestAnimationFrame(animate) : undefined
         }
+
         frame = requestAnimationFrame(animate)
     }
+
     return { update, cancel }
 }

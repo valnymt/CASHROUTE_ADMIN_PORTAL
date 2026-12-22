@@ -248,23 +248,27 @@ export function DataTable<T>({
                 )}
               >
                 <div className="flex items-center justify-start gap-3">
-                  <div className="min-w-0 text-[14px] font-bold text-ink">
+                  <div className="flex min-w-0 items-center text-[14px] font-bold leading-none text-ink">
                     {primary.cell(row)}
                   </div>
+
                   {action && (
-                    <div className="flex shrink-0 items-center" onClick={(e) => e.stopPropagation()}>
+                    <div
+                      className="flex shrink-0 self-center items-center leading-none"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       {action(row)}
                     </div>
                   )}
                 </div>
 
-                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">
+                <dl className="mt-2 grid w-full grid-cols-2 gap-x-3 gap-y-1.5">
                   {rest.map((c, i) => (
-                    <div key={i} className="min-w-0">
+                    <div key={i} className="min-w-0 w-full">
                       <dt className="text-[10px] font-bold text-ink-38 uppercase">
                         {c.header}
                       </dt>
-                      <dd className="truncate text-[12px] text-ink">
+                      <dd className="w-full truncate text-[12px] text-ink">
                         {c.cell(row)}
                       </dd>
                     </div>
