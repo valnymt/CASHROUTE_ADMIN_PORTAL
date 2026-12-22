@@ -88,11 +88,11 @@ export default function Users() {
           // Shows ~10 rows at a time; the rest scrolls inside the table and the header stays put.
           maxHeight="calc(100dvh - 300px)"
           columns={[
-            { header: 'User ID', cell: (u) => <span className="font-bold">{u.id}</span>, className: 'w-[18%] text-center', hideOnMobile: true },
-            { header: 'Name', cell: (u) => u.name, className: 'w-[22%] text-center', primary: true },
-            { header: 'Role', cell: (u) => u.role, className: 'w-[18%] text-center' },
-            { header: 'Branch / Team', cell: where, className: 'w-[26%] text-center' },
-            { header: 'Status', cell: (u) => <StatusBadge status={u.status} />, className: 'w-[16%] text-center' },
+            { header: 'User ID', cell: (u) => <span className="font-bold">{u.id}</span>, className: 'w-[18%] text-left align-middle', hideOnMobile: true },
+            { header: 'Name', cell: (u) => u.name, className: 'w-[22%] text-left align-middle', primary: true },
+            { header: 'Role', cell: (u) => u.role, className: 'w-[18%] text-left align-middle' },
+            { header: 'Branch / Team', cell: where, className: 'w-[26%] text-left align-middle' },
+            { header: 'Status', cell: (u) => <StatusBadge status={u.status} />, className: 'w-[16%] text-left align-middle' },
           ]}
           // action={(u) => <RowLink onClick={() => setEditing(u)}>Edit ›</RowLink>}
           action={

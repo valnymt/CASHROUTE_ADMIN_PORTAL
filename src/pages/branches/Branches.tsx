@@ -86,42 +86,12 @@ export default function Branches() {
           //onRowClick={(b) => setEditing(b)}
           onRowClick={isReadOnly ? undefined : (b) => setEditing(b)}
           columns={[
-            {
-              header: 'Code',
-              cell: (b) => <span className="font-bold">{b.code}</span>,
-              className: 'text-center',
-              hideOnMobile: true,
-            },
-            {
-              header: 'Name',
-              cell: (b) => b.name,
-              className: 'text-center',
-              primary: true,
-            },
-            {
-              header: 'Address',
-              cell: (b) => b.address,
-              className: 'max-w-[240px] truncate text-center',
-            },
-            {
-              header: 'Radius',
-              cell: (b) => `${b.radius} m`,
-              className: 'text-center',
-            },
-            {
-              header: 'Handover contact',
-              cell: (b) => b.contactName,
-              className: 'text-center',
-            },
-            {
-              header: 'Status',
-              cell: (b) => (
-                <div className="flex justify-center">
-                  <StatusBadge status={b.active ? 'Active' : 'Inactive'} />
-                </div>
-              ),
-              className: 'text-center',
-            },
+            { header: 'Code', cell: (b) => <span className="font-bold">{b.code}</span>, className: 'text-left align-middle', hideOnMobile: true },
+            { header: 'Name', cell: (b) => b.name, className: 'text-left align-middle', primary: true },
+            { header: 'Address', cell: (b) => b.address, className: 'max-w-[240px] truncate text-left align-middle' },
+            { header: 'Radius', cell: (b) => `${b.radius} m`, className: 'text-left align-middle' },
+            { header: 'Handover contact', cell: (b) => b.contactName, className: 'text-left align-middle' },
+            { header: 'Status', cell: (b) => <StatusBadge status={b.active ? 'Active' : 'Inactive'} />, className: 'text-left align-middle' },
           ]}
           // action={(b) => <RowLink onClick={() => setEditing(b)}>Edit ›</RowLink>}
           action={

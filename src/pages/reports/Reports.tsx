@@ -201,102 +201,85 @@ export default function Reports() {
             setApplied(draft)
           }}
         >
-          {/* First row: Week, Custom Range, Apply and Reset */}
-          <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:items-end">
+          {/* First row: Week, Calendar, Apply and Reset */}
+          <div className="flex flex-row items-end gap-2">
 
             {/* Week filter */}
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               {customMode ? (
-                <DatePicker
-                  label="From"
-                  placeholder="Start date"
-                  value={draft.from}
-                  max={draft.to}
-                  onChange={(v) => setF('from', v)}
-                  rangeStart={draft.from}
-                  rangeEnd={draft.to}
-                  clearable={false}
-                />
-              ) : (
-                <>
-                  <SelectMenu
-                    label="Week"
-                    value={weekPick}
-                    onChange={pickWeek}
-                    options={[
-                      ...weekOptions.map((w) => ({
-                        value: w.value,
-                        label: w.label,
-                      })),
-                      { value: CUSTOM_RANGE, label: 'Custom range…' },
-                    ]}
-                    placeholder="Pick a week"
+                <div className="grid grid-cols-2 gap-2">
+                  <DatePicker
+                    label="From"
+                    placeholder="Start date"
+                    value={draft.from}
+                    max={draft.to}
+                    onChange={(v) => setF('from', v)}
+                    rangeStart={draft.from}
+                    rangeEnd={draft.to}
+                    clearable={false}
                   />
-
-                  {currentWeek && (
-                    <p className="mt-1.5 text-[11px] text-ink-60">
-                      {currentWeek.rangeText}
-                      {' · '}
-                      {activeDays === 5
-                        ? 'Full business week'
-                        : `${activeDays} of 5 business days`}
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
-
-            {/* Custom Range / To date */}
-            <div className="min-w-0">
-              {customMode ? (
-                <DatePicker
-                  label="To"
-                  placeholder="End date"
-                  value={draft.to}
-                  min={draft.from}
-                  onChange={(v) => setF('to', v)}
-                  rangeStart={draft.from}
-                  rangeEnd={draft.to}
-                  clearable={false}
-                  align="right"
-                />
+                  <DatePicker
+                    label="To"
+                    placeholder="End date"
+                    value={draft.to}
+                    min={draft.from}
+                    onChange={(v) => setF('to', v)}
+                    rangeStart={draft.from}
+                    rangeEnd={draft.to}
+                    clearable={false}
+                    align="right"
+                  />
+                </div>
               ) : (
-                <>
-                  <label className="mb-1.5 block text-sm font-medium text-ink-60">
-                    Custom range
-                  </label>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="w-full justify-center"
-                    onClick={() => pickWeek(CUSTOM_RANGE)}
-                  >
-                    <CalendarRange className="size-4" />
-                    Choose dates
-                  </Button>
-                </>
+                <SelectMenu
+                  label="Week"
+                  value={weekPick}
+                  onChange={pickWeek}
+                  options={[
+                    ...weekOptions.map((w) => ({
+                      value: w.value,
+                      label: w.label,
+                    })),
+                    { value: CUSTOM_RANGE, label: 'Custom range…' },
+                  ]}
+                  placeholder="Pick a week"
+                />
               )}
             </div>
 
-            {/* Apply */}
-            <Button type="submit" className="w-full xl:w-auto">
-              Apply
-            </Button>
-
-            {/* Reset */}
-            <Button
+            {/* Calendar icon beside Week */}
+            <button
               type="button"
-              variant="ghost"
-              className="w-full xl:w-auto"
-              onClick={() => {
-                const d = defaultFilters()
-                setDraft(d)
-                setApplied(d)
-                setWeekPick(weekOptions[0]?.value ?? CUSTOM_RANGE)
-              }}
+              title={customMode ? 'Back to weekly filter' : 'Choose custom date range'}
+              aria-label={customMode ? 'Back to weekly filter' : 'Choose custom date range'}
+              onClick={() =>
+                pickWeek(customMode ? weekOptions[0]!.value : CUSTOM_RANGE)
+              }
+              className="mb-0 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-violet-700 hover:bg-violet-50"
             >
-              Reset
-            </Button>
+              <CalendarRange className="h-6 w-6" strokeWidth={2} />
+            </button>
+
+            {/* Apply and Reset grouped together */}
+            <div className="flex shrink-0 items-center gap-2">
+              <Button type="submit">
+                Apply
+              </Button>
+
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  const d = defaultFilters()
+                  setDraft(d)
+                  setApplied(d)
+                  setWeekPick(weekOptions[0]?.value ?? CUSTOM_RANGE)
+                }}
+              >
+                Reset
+              </Button>
+            </div>
+
           </div>
 
           {/* Second row: Other filters */}
