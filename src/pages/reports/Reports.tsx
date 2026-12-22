@@ -188,11 +188,11 @@ export default function Reports() {
             setApplied(draft)
           }}
         >
-          {/* First row: Week, Calendar, Apply and Reset */}
-          <div className="flex flex-row items-end gap-2">
+          {/* First row: Week filter and actions */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-2">
 
             {/* Week filter */}
-            <div className="min-w-0 flex-1">
+            <div className="w-full min-w-0 flex-1">
               {customMode ? (
                 <div className="grid grid-cols-2 gap-2">
                   <DatePicker
@@ -234,21 +234,20 @@ export default function Reports() {
               )}
             </div>
 
-            {/* Calendar icon beside Week */}
-            <button
-              type="button"
-              title={customMode ? 'Back to weekly filter' : 'Choose custom date range'}
-              aria-label={customMode ? 'Back to weekly filter' : 'Choose custom date range'}
-              onClick={() =>
-                pickWeek(customMode ? weekOptions[0]!.value : CUSTOM_RANGE)
-              }
-              className="mb-0 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-violet-700 hover:bg-violet-50"
-            >
-              <CalendarRange className="h-6 w-6" strokeWidth={2} />
-            </button>
+            {/* Calendar, Apply and Reset */}
+            <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
+              <button
+                type="button"
+                title={customMode ? 'Back to weekly filter' : 'Choose custom date range'}
+                aria-label={customMode ? 'Back to weekly filter' : 'Choose custom date range'}
+                onClick={() =>
+                  pickWeek(customMode ? weekOptions[0]!.value : CUSTOM_RANGE)
+                }
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-violet-700 hover:bg-violet-50"
+              >
+                <CalendarRange className="h-6 w-6" strokeWidth={2} />
+              </button>
 
-            {/* Apply and Reset grouped together */}
-            <div className="flex shrink-0 items-center gap-2">
               <Button type="submit">
                 Apply
               </Button>
@@ -266,7 +265,6 @@ export default function Reports() {
                 Reset
               </Button>
             </div>
-
           </div>
 
           {/* Second row: Other filters */}
