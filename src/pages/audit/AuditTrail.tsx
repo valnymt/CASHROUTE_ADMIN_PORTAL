@@ -35,11 +35,6 @@ export default function AuditTrail() {
       <PageHeader
         title="Audit Trail & System Logs"
         subtitle="Chronological, tamper-proof record of every action"
-        actions={
-          <span className="flex items-center gap-1 rounded-[20px] bg-periwinkle-18 px-3 py-1 text-[11px] font-bold text-plum">
-            Read-only
-          </span>
-        }
       />
       <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center">
         <SearchInput value={q} onChange={setQ} placeholder="Search user, request, event…" className="xl:w-[300px]" />

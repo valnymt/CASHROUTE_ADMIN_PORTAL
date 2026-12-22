@@ -217,7 +217,7 @@ export function DataTable<T>({
 
                     {action && (
                       <td
-                        className="px-[18px] py-3 text-right whitespace-nowrap xl:px-[22px]"
+                        className="px-[18px] py-3 text-left align-middle whitespace-nowrap xl:px-[22px]"
                         onClick={(e) => e.stopPropagation()}
                       >
                         {action(row)}

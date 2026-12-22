@@ -235,7 +235,7 @@ export default function Reports() {
             </div>
 
             {/* Calendar, Apply and Reset */}
-            <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
+            <div className="flex w-full items-center gap-2 sm:w-auto">
               <button
                 type="button"
                 title={customMode ? 'Back to weekly filter' : 'Choose custom date range'}
@@ -248,13 +248,14 @@ export default function Reports() {
                 <CalendarRange className="h-6 w-6" strokeWidth={2} />
               </button>
 
-              <Button type="submit">
+              <Button type="submit" className="flex-1 sm:flex-none">
                 Apply
               </Button>
 
               <Button
                 type="button"
                 variant="ghost"
+                className="flex-1 sm:flex-none"
                 onClick={() => {
                   const d = defaultFilters()
                   setDraft(d)
