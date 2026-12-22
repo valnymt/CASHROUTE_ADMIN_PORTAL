@@ -147,9 +147,14 @@ function DetailsBody({ log, users }: { log: AuditLog; users: User[] }) {
           ['GPS stamp', log.gps ?? '—'],
         ]}
       />
-      <Link to={`/requests/${log.requestId}`} className="mt-4 inline-block text-[13px] font-bold text-violet hover:underline">
-        View details ›
-      </Link>
+      {log.requestId && (
+        <Link
+          to={`/requests/${log.requestId}`}
+          className="mt-4 inline-block text-[13px] font-bold text-violet hover:underline"
+        >
+          View details ›
+        </Link>
+      )}
       <p className="mt-4 rounded-[16px] bg-ink-6 px-3.5 py-3 text-[11px] text-ink-60">
         Read-only view: there are no edit or delete actions anywhere on this screen.
       </p>

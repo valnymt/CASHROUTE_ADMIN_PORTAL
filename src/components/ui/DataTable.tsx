@@ -247,12 +247,12 @@ export function DataTable<T>({
                   rowClassName?.(row),
                 )}
               >
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center justify-start gap-3">
                   <div className="min-w-0 text-[14px] font-bold text-ink">
                     {primary.cell(row)}
                   </div>
                   {action && (
-                    <div onClick={(e) => e.stopPropagation()}>
+                    <div className="flex shrink-0 items-center" onClick={(e) => e.stopPropagation()}>
                       {action(row)}
                     </div>
                   )}
