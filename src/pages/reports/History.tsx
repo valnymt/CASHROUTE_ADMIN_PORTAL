@@ -57,7 +57,7 @@ export default function History() {
   const exportRows = (format: 'csv' | 'excel') => {
     const headers = ['Request', 'Date', 'Branch', 'Type', 'Team', 'Amount', 'Currency', 'Status', 'Duration (min)', 'Result']
     const data = rows.map(r => [r.id, r.date, r.branchName, r.type, r.teamName ?? 'Unassigned', r.amount,
-      r.currency, r.status, r.durationMin ?? '', r.onTime === null ? '' : r.onTime ? 'On time' : 'Late'])
+    r.currency, r.status, r.durationMin ?? '', r.onTime === null ? '' : r.onTime ? 'On time' : 'Late'])
     if (format === 'csv') exportCsv('cashroute-request-history.csv', headers, data)
     else exportExcel('cashroute-request-history.xls', 'Request history', headers, data)
   }
@@ -125,19 +125,15 @@ export default function History() {
           // The whole log scrolls inside this card; the header row stays visible.
           maxHeight="calc(100dvh - 300px)"
           columns={[
-            { header: 'Request', cell: (t) => <span className="font-bold">{t.id}</span>, primary: true },
-            { header: 'Date', cell: (t) => fmtDate(t.date) },
-            { header: 'Branch', cell: (t) => t.branchName },
-            { header: 'Type', cell: (t) => <Badge tone={t.type === 'Deposit' ? 'periwinkle' : 'neutral'}>{t.type}</Badge> },
-            { header: 'Team', cell: (t) => t.teamName ?? 'Unassigned' },
-            { header: 'Amount', cell: (t) => fmtMoney(t.amount, t.currency) },
-            { header: 'Status', cell: t => <StatusBadge status={t.status} /> },
-            { header: 'Duration', cell: t => {
-              return t.durationMin === null ? '—' : `${t.durationMin} min`
-            } },
-            { header: 'Result', cell: t => {
-              return t.onTime === null ? '—' : <Badge tone={t.onTime ? 'lime' : 'danger'}>{t.onTime ? 'On time' : 'Late'}</Badge>
-            } },
+            { header: 'Request', cell: (t) => <span className="font-bold">{t.id}</span>, className: 'text-left align-middle', primary: true },
+            { header: 'Date', cell: (t) => fmtDate(t.date), className: 'text-left align-middle' },
+            { header: 'Branch', cell: (t) => t.branchName, className: 'text-left align-middle' },
+            { header: 'Type', cell: (t) => <Badge tone={t.type === 'Deposit' ? 'periwinkle' : 'neutral'}>{t.type}</Badge>, className: 'text-left align-middle' },
+            { header: 'Team', cell: (t) => t.teamName ?? 'Unassigned', className: 'text-left align-middle' },
+            { header: 'Amount', cell: (t) => fmtMoney(t.amount, t.currency), className: 'text-left align-middle' },
+            { header: 'Status', cell: t => <StatusBadge status={t.status} />, className: 'text-left align-middle' },
+            { header: 'Duration', cell: t => { return t.durationMin === null ? '—' : `${t.durationMin} min` }, className: 'text-left align-middle' },
+            { header: 'Result', cell: t => { return t.onTime === null ? '—' : <Badge tone={t.onTime ? 'lime' : 'danger'}>{t.onTime ? 'On time' : 'Late'}</Badge> }, className: 'text-left align-middle' },
           ]}
           action={(t) => <RowLink onClick={() => openTrip(t)}>View details</RowLink>}
         />

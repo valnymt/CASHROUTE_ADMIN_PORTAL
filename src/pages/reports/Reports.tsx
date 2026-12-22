@@ -157,21 +157,8 @@ export default function Reports() {
     const w = weekOptions.find((o) => o.value === value)
     if (w) setDraft((d) => ({ ...d, from: w.from, to: w.to }))
   }
-  const currentWeek = weekOptions.find((o) => o.value === weekPick)
+
   const customMode = weekPick === CUSTOM_RANGE
-  // How many business days the chosen window actually covers (1–5), used for a
-  // "showing N of 5 business days" hint under the chart row.
-  const activeDays = (() => {
-    if (!draft.from || !draft.to) return 0
-    const a = new Date(`${draft.from}T00:00:00`)
-    const b = new Date(`${draft.to}T00:00:00`)
-    let n = 0
-    for (let d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) {
-      const dow = d.getDay()
-      if (dow !== 0 && dow !== 6) n++
-    }
-    return n
-  })()
 
   return (
     <>
