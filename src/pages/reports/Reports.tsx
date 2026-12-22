@@ -193,7 +193,7 @@ export default function Reports() {
           (each glass card is its own stacking context because of backdrop-filter). */}
       <Card padded={false} className="relative z-20 p-4">
         <form
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.6fr_1fr_1fr_1fr_1fr_auto] xl:items-end"
+          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.6fr_1fr_1fr_1fr_1fr_auto] xl:items-start"
           onSubmit={(e) => {
             e.preventDefault()
             setApplied(draft)
@@ -246,7 +246,7 @@ export default function Reports() {
           <SelectMenu label="Type" value={draft.type} onChange={(v) => setF('type', v)} placeholder="All types" options={[{ value: 'Deposit', label: 'Deposit' }, { value: 'Withdrawal', label: 'Withdrawal' }]} />
           <SelectMenu label="Status" value={draft.status} onChange={(v) => setF('status', v)} placeholder="All" options={[{ value: 'on', label: 'On time' }, { value: 'late', label: 'Late' }]} />
           <SelectMenu label="Team" value={draft.team} onChange={(v) => setF('team', v)} placeholder="All teams" options={teams.map((t) => ({ value: t.id, label: t.name }))} />
-          <div className="flex gap-2">
+          <div className="flex gap-2 xl:pt-7">
             <Button type="submit" className="flex-1 xl:flex-none">
               Apply
             </Button>
