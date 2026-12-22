@@ -282,10 +282,18 @@ export default function BranchForm({
     const normalizedName = normalizeTownshipName(form.name)
 
     // 1. Branch code validation
+    const validCode =
+      form.type === 'HQ'
+        ? /^HQ-\d{3}$/.test(normalizedCode)
+        : /^BR-\d{3}$/.test(normalizedCode)
+
     if (!normalizedCode) {
       f.code = 'Branch code is required.'
-    } else if (!/^BR-\d{3}$/.test(normalizedCode)) {
-      f.code = 'Branch code must follow the format BR-001.'
+    } else if (!validCode) {
+      f.code =
+        form.type === 'HQ'
+          ? 'HQ code must follow the format HQ-001.'
+          : 'Branch code must follow the format BR-001.'
     } else if (
       branches?.some(
         (b) =>
