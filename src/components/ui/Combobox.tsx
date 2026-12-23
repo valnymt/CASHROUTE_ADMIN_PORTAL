@@ -103,7 +103,7 @@ export function Combobox({
             }
           }}
           className={cn(
-            'w-full rounded-[18px] border border-white/95 bg-white/75 py-3 pr-10 pl-4 text-[13px] text-ink outline-none transition placeholder:text-ink-38 focus:border-violet/40 focus:bg-white focus:ring-4 focus:ring-violet/10',
+            'w-full rounded-[18px] border border-violet/15 bg-white/75 py-3 pr-10 pl-4 text-[13px] text-ink outline-none transition placeholder:text-ink-38 focus:border-violet/40 focus:bg-white focus:ring-4 focus:ring-violet/10',
             error && '!border-[rgba(229,72,77,0.6)]',
           )}
         />

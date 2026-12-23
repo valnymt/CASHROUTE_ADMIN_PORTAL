@@ -1,7 +1,7 @@
 import { portalApi } from '@/services/httpApi'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import MapPinPicker from '@/components/MapPinPicker'
-import { Badge, Button, Input, Modal, StatusBadge } from '@/components/ui'
+import { Button, Input, Modal, StatusBadge } from '@/components/ui'
 import { Combobox, type ComboOption } from '@/components/ui/Combobox'
 import { api, ApiError, type BranchInput, type DirectoryBranch } from '@/services/api'
 import { geocodeAddress, reverseGeocode } from '@/services/geocode'
@@ -241,7 +241,7 @@ export default function BranchForm({
     }
   }
 
-  const badge = <Badge tone="neutral">Not in portal</Badge>
+  const badge = <StatusBadge status="Not in portal" />
 
   const codeOptions: ComboOption[] = useMemo(
     () =>

@@ -107,8 +107,8 @@ function DatePickerControl({
                 value ? 'text-ink' : 'text-ink-38',
               )
             : cn(
-                'inline-flex items-center gap-2 rounded-[20px] px-4 py-2 text-[12px] font-bold whitespace-nowrap transition',
-                value || open ? 'bg-plum text-white shadow-plum' : 'border border-white/95 bg-white/70 text-ink-60 hover:bg-white hover:text-ink',
+                'inline-flex items-center gap-2 rounded-[20px] border border-violet/15 px-4 py-2 text-[12px] font-bold whitespace-nowrap transition',
+                value || open ? 'bg-plum text-white shadow-plum' : 'bg-white/70 text-ink-60 hover:bg-white hover:text-ink',
               ),
         )}
       >

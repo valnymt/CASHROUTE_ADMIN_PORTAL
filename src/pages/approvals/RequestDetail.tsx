@@ -61,7 +61,7 @@ export default function RequestDetail() {
   const otherBranch = !!scope && scope !== r.branchId
   const canAct = r.status === 'Pending' && !mine && isChecker && !otherBranch
   // A Checker can still call off an approved request until the team is on the road.
-  const canCancel = isChecker && !otherBranch && (r.status === 'Approved' || r.status === 'Assigned' || r.status === 'In Transit')
+  const canCancel = isChecker && !otherBranch && (r.status === 'Approved' || r.status === 'Assigned')
 
   // After a reject or cancel there's nothing left to do here — go back to the queue
   // (a cancel lands on the Cancelled tab so the Checker sees the result).
@@ -173,7 +173,7 @@ export default function RequestDetail() {
                 Assign delivery team
               </Button>
             )}
-            {(r.status === 'Assigned' || r.status === 'In Transit') && (
+            {(r.status === 'In Transit') && (
               <Button variant="ghost" className="mt-4 w-full" to="/live">
                 Track on live map
               </Button>

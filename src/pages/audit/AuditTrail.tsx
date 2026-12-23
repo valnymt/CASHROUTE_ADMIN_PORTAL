@@ -9,7 +9,7 @@ import { portalApi } from '@/services/httpApi'
 import { LIVE_STATUS_OPTIONS, useApi } from '@/store/data'
 import type { AuditEvent, AuditLog, User } from '@/types'
 
-type Filter = 'all' | AuditEvent | 'App trip' | 'Login' | 'Logout'
+type Filter = 'all' | AuditEvent
 /** AP-09 · Audit Trail & System Logs (read-only). */
 export default function AuditTrail() {
   const { data: users } = useApi(() => api.users.list())
@@ -121,7 +121,7 @@ export default function AuditTrail() {
 }
 
 function EventBadge({ event }: { event: AuditEvent }) {
-  const tone = event === 'Create' ? 'neutral' : event === 'In Transit' ? 'periwinkle' : statusTone(event)
+  const tone = event === 'In Transit' ? 'periwinkle' : statusTone(event)
   return <StatusBadge status={event} tone={tone} />
 }
 

@@ -25,6 +25,11 @@
   --color-periwinkle-18: rgba(124, 131, 255, 0.18);
   --color-deposit: #BBFF88;
   --color-withdrawal: #491AB1;
+  --color-status-login: #C5E063;
+  --color-status-logout: #9D85D6;
+  --color-status-app-trip: #3A235E;
+  --color-status-team-update: #5F5AA5;
+  --color-status-team-leader-change: #7E9A6F;
   --color-lime: #96d74c;
   --color-lime-dark: #6fa22e;
   --color-lime-28: rgba(150, 215, 76, 0.28);

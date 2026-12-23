@@ -119,6 +119,11 @@ export type AuditEvent =
   | 'Proof of delivery submitted'
   | 'Pickup arrival'
   | 'Drop-off arrival'
+  | 'App trip'
+  | 'Login'
+  | 'Logout'
+  | 'Team update'
+  | 'Team leader change'
 
 export interface AuditLog {
   id: string

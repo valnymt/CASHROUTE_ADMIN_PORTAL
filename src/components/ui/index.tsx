@@ -51,10 +51,10 @@ const variants: Record<Variant, string> = {
   lime: 'bg-lime text-ink shadow-lime hover:brightness-105',
   violet: 'bg-gradient-to-r from-violet to-violet-2 text-white hover:brightness-110',
   plum: 'bg-plum text-white hover:brightness-125',
-  ghost: 'bg-white/70 border border-white/95 text-ink hover:bg-white',
+  ghost: 'bg-white/70 text-ink hover:bg-white',
   danger: 'bg-danger text-white hover:brightness-110',
-  'danger-soft': 'bg-danger-12 border border-[rgba(229,72,77,0.4)] text-danger hover:bg-[rgba(229,72,77,0.18)]',
-  link: 'text-violet hover:underline !p-0 !rounded-none',
+  'danger-soft': 'bg-danger-12 text-danger hover:bg-[rgba(229,72,77,0.18)]',
+  link: 'text-violet hover:underline !p-0 !rounded-none !border-0',
 }
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -66,7 +66,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 export function Button({ variant = 'violet', size = 'md', loading, className, children, to, disabled, ...rest }: ButtonProps) {
   const cls = cn(
-    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[30px] font-bold transition',
+    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[30px] border border-violet/15 font-bold transition',
     'disabled:cursor-not-allowed disabled:bg-ink-6 disabled:text-ink-38 disabled:shadow-none disabled:border-transparent',
     size === 'md' ? 'px-5 py-[11px] text-[14px]' : 'px-4 py-2 text-[12px]',
     variants[variant],
@@ -107,7 +107,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cn(
-        'grid size-9 shrink-0 place-items-center rounded-full bg-ink-6 text-ink-60 transition hover:bg-ink-9 hover:text-ink',
+        'grid size-9 shrink-0 place-items-center rounded-full border border-violet/15 bg-ink-6 text-ink-60 transition hover:bg-ink-9 hover:text-ink',
         className,
       )}
       {...rest}
@@ -119,7 +119,21 @@ export function IconButton({
 
 /* ----------------------------------------------------------------- Badge */
 
-export type BadgeTone = 'lime' | 'violet' | 'neutral' | 'periwinkle' | 'amber' | 'danger' | 'plum' | 'deposit' | 'withdrawal'
+export type BadgeTone =
+  | 'lime'
+  | 'violet'
+  | 'neutral'
+  | 'periwinkle'
+  | 'amber'
+  | 'danger'
+  | 'plum'
+  | 'deposit'
+  | 'withdrawal'
+  | 'login'
+  | 'logout'
+  | 'appTrip'
+  | 'teamUpdate'
+  | 'teamLeaderChange'
 const badgeTones: Record<BadgeTone, string> = {
   lime: 'bg-lime text-ink shadow-glow-lime',
   violet: 'bg-violet text-white shadow-glow-violet',
@@ -130,6 +144,11 @@ const badgeTones: Record<BadgeTone, string> = {
   danger: 'bg-danger-12 text-danger',
   deposit: 'bg-deposit text-ink',
   withdrawal: 'bg-withdrawal text-white',
+  login: 'bg-status-login text-ink',
+  logout: 'bg-status-logout text-ink',
+  appTrip: 'bg-status-app-trip text-white',
+  teamUpdate: 'bg-status-team-update text-white',
+  teamLeaderChange: 'bg-status-team-leader-change text-ink',
 }
 
 export function Badge({ tone = 'neutral', children, className }: { tone?: BadgeTone; children: ReactNode; className?: string }) {
@@ -158,6 +177,16 @@ export function statusTone(status: string): BadgeTone {
       return 'violet'
     case 'Approved':
       return 'plum'
+    case 'Login':
+      return 'login'
+    case 'Logout':
+      return 'logout'
+    case 'App trip':
+      return 'appTrip'
+    case 'Team update':
+      return 'teamUpdate'
+    case 'Team leader change':
+      return 'teamLeaderChange'
     case 'Locked':
     case 'Rejected':
     case 'Late':
@@ -173,7 +202,6 @@ export function statusTone(status: string): BadgeTone {
     case 'Withdrawal':
       return 'withdrawal'
     case 'HQ':
-    case 'Create':
       return 'periwinkle'
     default:
       return 'neutral'
@@ -288,8 +316,8 @@ export function FilterDropdown<T extends string>({
         aria-label={`${label}: ${current?.label ?? ''}`}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          'inline-flex items-center gap-1.5 rounded-[20px] px-4 py-2 text-[12px] font-bold whitespace-nowrap transition',
-          active || open ? 'bg-plum text-white shadow-plum' : 'border border-white/95 bg-white/70 text-ink hover:bg-white',
+          'inline-flex items-center gap-1.5 rounded-[20px] border border-violet/15 px-4 py-2 text-[12px] font-bold whitespace-nowrap transition',
+          active || open ? 'bg-plum text-white shadow-plum' : 'bg-white/70 text-ink hover:bg-white',
         )}
       >
         {current?.label}
@@ -597,7 +625,7 @@ export function SearchInput({
   inputRef?: React.Ref<HTMLInputElement>
 }) {
   return (
-    <div className={cn('glass relative flex h-11 items-center gap-2 rounded-[22px] px-4', className)}>
+    <div className={cn('glass relative flex h-11 items-center gap-2 rounded-[22px] border !border-violet/15 px-4 transition focus-within:!border-violet/40 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet/10', className)}>
       <IconSearch className="size-4 shrink-0 text-ink-38" />
       <input
         ref={inputRef}
