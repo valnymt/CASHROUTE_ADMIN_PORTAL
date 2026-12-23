@@ -268,9 +268,11 @@ function UserForm({
               Reactivate &amp; reset password
             </Button>
           )}
-          <Button onClick={() => submit()} loading={busy}>
-            Save User
-          </Button>
+          {!isLocked && (
+            <Button onClick={() => submit()} loading={busy}>
+              Save User
+            </Button>
+          )}
         </>
       }
     >

@@ -272,6 +272,8 @@ export function FilterDropdown<T extends string>({
   onChange,
   label,
   defaultValue,
+  disabled = false,
+  fullWidth = false,
 }: {
   options: { value: T; label: string }[]
   value: T
@@ -279,6 +281,8 @@ export function FilterDropdown<T extends string>({
   label: string
   /** The "no filter" option; the pill is highlighted when value differs from it. */
   defaultValue?: T
+  disabled?: boolean
+  fullWidth?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -287,6 +291,10 @@ export function FilterDropdown<T extends string>({
   const active = defaultValue !== undefined && value !== defaultValue
 
   useEffect(() => {
+    if (disabled) {
+      setOpen(false)
+      return
+    }
     if (!open) return
     const onDown = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false)
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
@@ -296,9 +304,10 @@ export function FilterDropdown<T extends string>({
       document.removeEventListener('mousedown', onDown)
       document.removeEventListener('keydown', onKey)
     }
-  }, [open])
+  }, [open, disabled])
 
   const show = () => {
+    if (disabled) return
     window.clearTimeout(closeTimer.current)
     setOpen(true)
   }
@@ -308,49 +317,53 @@ export function FilterDropdown<T extends string>({
   }
 
   return (
-    <div ref={ref} className="relative" onMouseEnter={show} onMouseLeave={hide}>
+    <div ref={ref} className={cn('relative', fullWidth && 'w-full')} onMouseEnter={show} onMouseLeave={disabled ? undefined : hide}>
       <button
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`${label}: ${current?.label ?? ''}`}
-        onClick={() => setOpen((o) => !o)}
+        disabled={disabled}
+        onClick={() => !disabled && setOpen((o) => !o)}
         className={cn(
-          'inline-flex items-center gap-1.5 rounded-[20px] border border-violet/15 px-4 py-2 text-[12px] font-bold whitespace-nowrap transition',
+          'inline-flex items-center gap-1.5 rounded-[20px] border border-violet/15 px-4 py-2 text-[12px] font-bold whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-60',
+          fullWidth && 'w-full min-w-0 justify-between',
           active || open ? 'bg-plum text-white shadow-plum' : 'bg-white/70 text-ink hover:bg-white',
         )}
       >
-        {current?.label}
+        <span className={cn(fullWidth && 'truncate')}>{current?.label}</span>
         <IconChevronDown className={cn('size-3.5 transition-transform', open && 'rotate-180')} />
       </button>
       {open && (
-        <ul
+        <div
           role="listbox"
           aria-label={label}
-          className="glass-strong animate-pop-in absolute top-full left-0 z-30 mt-2 min-w-[180px] rounded-[18px] p-1.5"
+          className="glass-strong animate-pop-in absolute top-full left-0 z-30 mt-2 min-w-[180px] overflow-hidden rounded-[18px] p-1.5"
         >
-          {options.map((o) => {
-            const on = o.value === value
-            return (
-              <li key={o.value} role="option" aria-selected={on}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onChange(o.value)
-                    setOpen(false)
-                  }}
-                  className={cn(
-                    'flex w-full items-center justify-between gap-3 rounded-[14px] px-3 py-2 text-left text-[12px] font-semibold transition',
-                    on ? 'bg-periwinkle-18 text-plum' : 'text-ink hover:bg-ink-4',
-                  )}
-                >
-                  {o.label}
-                  {on && <span className="size-1.5 rounded-full bg-violet" />}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
+          <ul className="filter-dropdown-menu max-h-44 overflow-y-auto overscroll-contain">
+            {options.map((o) => {
+              const on = o.value === value
+              return (
+                <li key={o.value} role="option" aria-selected={on}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onChange(o.value)
+                      setOpen(false)
+                    }}
+                    className={cn(
+                      'flex w-full items-center justify-between gap-3 rounded-[14px] px-3 py-2 text-left text-[12px] font-semibold transition',
+                      on ? 'bg-periwinkle-18 text-plum' : 'text-ink hover:bg-ink-4',
+                    )}
+                  >
+                    {o.label}
+                    {on && <span className="size-1.5 rounded-full bg-violet" />}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
       )}
     </div>
   )
@@ -625,7 +638,7 @@ export function SearchInput({
   inputRef?: React.Ref<HTMLInputElement>
 }) {
   return (
-    <div className={cn('glass relative flex h-11 items-center gap-2 rounded-[22px] border !border-violet/15 px-4 transition focus-within:!border-violet/40 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet/10', className)}>
+    <div className={cn('glass relative flex h-11 items-center gap-2 rounded-[22px] border !border-violet/15 !shadow-none px-4 transition focus-within:!border-violet/40 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet/10', className)}>
       <IconSearch className="size-4 shrink-0 text-ink-38" />
       <input
         ref={inputRef}

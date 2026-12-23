@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { IconDownload } from '@/components/icons'
-import { Button, Card, ErrorBlock, LoadingBlock, PageHeader, SelectMenu } from '@/components/ui'
+import { Button, Card, ErrorBlock, FilterDropdown, LoadingBlock, PageHeader } from '@/components/ui'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { cn } from '@/lib/cn'
 import { exportCsv, exportExcel } from '@/lib/export'
@@ -11,7 +11,7 @@ import { portalApi } from '@/services/httpApi'
 import { LIVE_STATUS_OPTIONS, useApi } from '@/store/data'
 import { branchScope } from '@/lib/scope'
 import { useAuth } from '@/store/auth'
-import { CalendarRange } from 'lucide-react'
+import { Filter as FilterIcon } from 'lucide-react'
 
 interface Filters {
   from: string
@@ -188,54 +188,51 @@ export default function Reports() {
             setApplied(draft)
           }}
         >
-          {/* First row: Week filter and actions */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-2">
-
-            {/* Week filter */}
-            <div className="w-full min-w-0 flex-1">
-              {customMode ? (
-                <div className="grid grid-cols-2 gap-2">
-                  <DatePicker
-                    label="From"
-                    placeholder="Start date"
-                    value={draft.from}
-                    max={draft.to}
-                    onChange={(v) => setF('from', v)}
-                    rangeStart={draft.from}
-                    rangeEnd={draft.to}
-                    clearable={false}
+          {/* Keep the three filter groups together on desktop and stacked on mobile. */}
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)_auto] lg:items-end">
+            <div className="flex w-full min-w-0 items-end gap-2">
+              <div className="min-w-0 flex-1">
+                {customMode ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <DatePicker
+                      placeholder="Start date"
+                      value={draft.from}
+                      max={draft.to}
+                      onChange={(v) => setF('from', v)}
+                      rangeStart={draft.from}
+                      rangeEnd={draft.to}
+                      clearable={false}
+                      fullWidth
+                    />
+                    <DatePicker
+                      placeholder="End date"
+                      value={draft.to}
+                      min={draft.from}
+                      onChange={(v) => setF('to', v)}
+                      rangeStart={draft.from}
+                      rangeEnd={draft.to}
+                      clearable={false}
+                      align="right"
+                      fullWidth
+                    />
+                  </div>
+                ) : (
+                  <FilterDropdown
+                    label="Week"
+                    value={weekPick}
+                    onChange={pickWeek}
+                    defaultValue={weekOptions[0]?.value}
+                    fullWidth
+                    options={[
+                      ...weekOptions.map((w) => ({
+                        value: w.value,
+                        label: w.label,
+                      })),
+                      { value: CUSTOM_RANGE, label: 'Custom range…' },
+                    ]}
                   />
-                  <DatePicker
-                    label="To"
-                    placeholder="End date"
-                    value={draft.to}
-                    min={draft.from}
-                    onChange={(v) => setF('to', v)}
-                    rangeStart={draft.from}
-                    rangeEnd={draft.to}
-                    clearable={false}
-                    align="right"
-                  />
-                </div>
-              ) : (
-                <SelectMenu
-                  label="Week"
-                  value={weekPick}
-                  onChange={pickWeek}
-                  options={[
-                    ...weekOptions.map((w) => ({
-                      value: w.value,
-                      label: w.label,
-                    })),
-                    { value: CUSTOM_RANGE, label: 'Custom range…' },
-                  ]}
-                  placeholder="Pick a week"
-                />
-              )}
-            </div>
-
-            {/* Calendar, Apply and Reset */}
-            <div className="flex w-full items-center gap-2 sm:w-auto">
+                )}
+              </div>
               <button
                 type="button"
                 title={customMode ? 'Back to weekly filter' : 'Choose custom date range'}
@@ -243,19 +240,75 @@ export default function Reports() {
                 onClick={() =>
                   pickWeek(customMode ? weekOptions[0]!.value : CUSTOM_RANGE)
                 }
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-violet-700 hover:bg-violet-50"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[20px] border border-violet/15 bg-white/70 text-violet-700 transition hover:bg-white"
               >
-                <CalendarRange className="h-6 w-6" strokeWidth={2} />
+                <FilterIcon className="h-4 w-4" strokeWidth={2} />
               </button>
+            </div>
 
-              <Button type="submit" className="flex-1 sm:flex-none">
+            <div className="grid w-full grid-cols-2 items-end gap-3 lg:grid-cols-4">
+              <FilterDropdown
+                label="Branch"
+                value={scope !== null ? scope : draft.branch}
+                onChange={(v) => setF('branch', v)}
+                defaultValue={scope ?? ''}
+                fullWidth
+                options={[
+                  ...(scope === null ? [{ value: '', label: 'All Branches' }] : []),
+                  ...branches
+                    .filter((b) => b.type === 'Branch' && (scope === null || b.id === scope))
+                    .map((b) => ({ value: b.id, label: b.name })),
+                ]}
+                disabled={scope !== null}
+              />
+
+              <FilterDropdown
+                label="Type"
+                value={draft.type}
+                onChange={(v) => setF('type', v)}
+                defaultValue=""
+                fullWidth
+                options={[
+                  { value: '', label: 'All Types' },
+                  { value: 'Deposit', label: 'Deposit' },
+                  { value: 'Withdrawal', label: 'Withdrawal' },
+                ]}
+              />
+
+              <FilterDropdown label="Status" value={draft.status} onChange={(v) => setF('status', v)} defaultValue="" fullWidth
+                options={[
+                  { value: '', label: 'All Status' },
+                  { value: 'on', label: 'On time' },
+                  { value: 'late', label: 'Late' },
+                ]}
+              />
+
+              <FilterDropdown
+                label="Team"
+                value={draft.team}
+                onChange={(v) => setF('team', v)}
+                defaultValue=""
+                fullWidth
+                options={[
+                  { value: '', label: 'All Teams' },
+                  ...teams.map((t) => ({
+                    value: t.id,
+                    label: t.name,
+                  })),
+                ]}
+              />
+            </div>
+
+            <div className="flex w-full items-end gap-2 lg:w-auto">
+              <Button type="submit" size="sm" className="flex-1 lg:flex-none">
                 Apply
               </Button>
 
               <Button
                 type="button"
                 variant="ghost"
-                className="flex-1 sm:flex-none"
+                size="sm"
+                className="flex-1 lg:flex-none"
                 onClick={() => {
                   const d = defaultFilters()
                   setDraft(d)
@@ -266,55 +319,6 @@ export default function Reports() {
                 Reset
               </Button>
             </div>
-          </div>
-
-          {/* Second row: Other filters */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-
-            <SelectMenu
-              label="Branch"
-              value={scope !== null ? scope : draft.branch}
-              onChange={(v) => setF('branch', v)}
-              placeholder="All branches"
-              options={branches
-                .filter((b) => b.type === 'Branch' && (scope === null || b.id === scope))
-                .map((b) => ({ value: b.id, label: b.name }))}
-              disabled={scope !== null}
-            />
-
-            <SelectMenu
-              label="Type"
-              value={draft.type}
-              onChange={(v) => setF('type', v)}
-              placeholder="All types"
-              options={[
-                { value: 'Deposit', label: 'Deposit' },
-                { value: 'Withdrawal', label: 'Withdrawal' },
-              ]}
-            />
-
-            <SelectMenu
-              label="Status"
-              value={draft.status}
-              onChange={(v) => setF('status', v)}
-              placeholder="All"
-              options={[
-                { value: 'on', label: 'On time' },
-                { value: 'late', label: 'Late' },
-              ]}
-            />
-
-            <SelectMenu
-              label="Team"
-              value={draft.team}
-              onChange={(v) => setF('team', v)}
-              placeholder="All teams"
-              options={teams.map((t) => ({
-                value: t.id,
-                label: t.name,
-              }))}
-            />
-
           </div>
         </form>
 

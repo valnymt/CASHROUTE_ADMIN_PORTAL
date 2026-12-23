@@ -32,6 +32,7 @@ function DatePickerControl({
   align = 'left',
   label,
   clearable = true,
+  fullWidth = false,
 }: {
   value: string
   onChange: (v: string) => void
@@ -44,6 +45,7 @@ function DatePickerControl({
   label?: string
   /** Show the × and Clear actions. Turn off when a date is always required. */
   clearable?: boolean
+  fullWidth?: boolean
 }) {
   const fid = useId()
   const [open, setOpen] = useState(false)
@@ -91,7 +93,7 @@ function DatePickerControl({
   const inRange = (iso: string) => !!rangeStart && !!rangeEnd && iso > rangeStart && iso < rangeEnd
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className={cn('relative', fullWidth && 'w-full')}>
       <button
         id={fid}
         type="button"
@@ -108,12 +110,13 @@ function DatePickerControl({
               )
             : cn(
                 'inline-flex items-center gap-2 rounded-[20px] border border-violet/15 px-4 py-2 text-[12px] font-bold whitespace-nowrap transition',
+                fullWidth && 'w-full justify-between',
                 value || open ? 'bg-plum text-white shadow-plum' : 'bg-white/70 text-ink-60 hover:bg-white hover:text-ink',
               ),
         )}
       >
         <IconCalendar className={cn('size-3.5 shrink-0', label && 'size-4 text-ink-60')} />
-        <span className={cn(label && 'flex-1 truncate')}>{value ? fmtShort(value) : placeholder}</span>
+        <span className={cn(label && 'flex-1 truncate', fullWidth && 'truncate')}>{value ? fmtShort(value) : placeholder}</span>
         {value && clearable && (
           <span
             role="button"

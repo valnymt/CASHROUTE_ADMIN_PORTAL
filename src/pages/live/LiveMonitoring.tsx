@@ -161,7 +161,7 @@ function Ticker({
   const PAGE_SIZE = 5
   const [page, setPage] = useState(0)
 
-  const items = requests.filter((r) => r.status === 'Completed' || r.status === 'In Transit')
+  const items = requests.filter((r) => r.status === 'In Transit')
   const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
   const currentPage = Math.min(page, pageCount - 1)
 

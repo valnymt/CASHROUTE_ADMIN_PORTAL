@@ -71,45 +71,50 @@ export default function History() {
           <Button variant="ghost" size="sm" disabled={loading || !rows.length} onClick={() => exportRows('excel')}>Export Excel</Button>
         </>}
       />
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-ink-9 bg-white/75 p-3">
-        <SearchInput value={q} onChange={setQ} placeholder="Search request, branch, team…" className="xl:w-[300px]" />
-        <FilterDropdown label="Branch" value={branch} onChange={setBranch} defaultValue=""
-          options={[{ value: '', label: 'All branches' }, ...(branches ?? []).filter(b => !scope || b.id === scope).map(b => ({ value: b.id, label: b.name }))]} />
-        <FilterDropdown label="Team" value={team} onChange={setTeam} defaultValue=""
-          options={[{ value: '', label: 'All teams' }, ...(teams ?? []).map(t => ({ value: t.id, label: t.name }))]} />
-        <FilterDropdown label="Type" value={type} onChange={setType} defaultValue=""
-          options={[{ value: '', label: 'All types' }, ...['Deposit', 'Withdrawal'].map(value => ({ value, label: value }))]} />
-        <FilterDropdown label="Status" value={status} onChange={setStatus} defaultValue=""
-          options={[{ value: '', label: 'All statuses' }, ...['Pending', 'Approved', 'Assigned', 'In Transit', 'Completed', 'Rejected', 'Cancelled'].map(value => ({ value, label: value }))]} />
-        <FilterDropdown
-          label="Result"
-          value={result}
-          onChange={setResult}
-          defaultValue="all"
-          options={[
-            { value: 'all', label: 'Any result' },
-            { value: 'on', label: 'On time' },
-            { value: 'late', label: 'Late' },
-          ]}
-        />
-        <div className="flex items-center gap-2">
-          <DatePicker placeholder="From date" value={from} onChange={setFrom} max={to || undefined} rangeStart={from} rangeEnd={to} />
-          <span className="text-[12px] text-ink-60">to</span>
-          <DatePicker placeholder="To date" value={to} onChange={setTo} min={from || undefined} rangeStart={from} rangeEnd={to} />
+      <div className="flex flex-col gap-3 rounded-2xl border border-ink-9 bg-white/75 p-3">
+        <div className="grid grid-cols-1 items-center gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
+          <SearchInput value={q} onChange={setQ} placeholder="Search request, branch, team…" className="w-full" />
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+            <DatePicker placeholder="From date" value={from} onChange={setFrom} max={to || undefined} rangeStart={from} rangeEnd={to} fullWidth />
+            <span className="text-[12px] text-ink-60">to</span>
+            <DatePicker placeholder="To date" value={to} onChange={setTo} min={from || undefined} rangeStart={from} rangeEnd={to} fullWidth />
+          </div>
+          {hasFilters && (
+            <Button variant="ghost" size="sm" onClick={() => {
+              setQ('')
+              setFrom('')
+              setTo('')
+              setResult('all')
+              setBranch('')
+              setTeam('')
+              setType('')
+              setStatus('')
+              setParams({}, { replace: true })
+            }}>Clear filters</Button>
+          )}
         </div>
-        {hasFilters && (
-          <Button variant="ghost" size="sm" onClick={() => {
-            setQ('')
-            setFrom('')
-            setTo('')
-            setResult('all')
-            setBranch('')
-            setTeam('')
-            setType('')
-            setStatus('')
-            setParams({}, { replace: true })
-          }}>Clear filters</Button>
-        )}
+        <div className="grid grid-cols-2 items-center gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <FilterDropdown label="Branch" value={branch} onChange={setBranch} defaultValue="" fullWidth
+            options={[{ value: '', label: 'All branches' }, ...(branches ?? []).filter(b => !scope || b.id === scope).map(b => ({ value: b.id, label: b.name }))]} />
+          <FilterDropdown label="Team" value={team} onChange={setTeam} defaultValue="" fullWidth
+            options={[{ value: '', label: 'All teams' }, ...(teams ?? []).map(t => ({ value: t.id, label: t.name }))]} />
+          <FilterDropdown label="Type" value={type} onChange={setType} defaultValue="" fullWidth
+            options={[{ value: '', label: 'All types' }, ...['Deposit', 'Withdrawal'].map(value => ({ value, label: value }))]} />
+          <FilterDropdown label="Status" value={status} onChange={setStatus} defaultValue="" fullWidth
+            options={[{ value: '', label: 'All statuses' }, ...['Pending', 'Approved', 'Assigned', 'In Transit', 'Completed', 'Rejected', 'Cancelled'].map(value => ({ value, label: value }))]} />
+          <FilterDropdown
+            label="Result"
+            value={result}
+            onChange={setResult}
+            defaultValue="all"
+            fullWidth
+            options={[
+              { value: 'all', label: 'Any result' },
+              { value: 'on', label: 'On time' },
+              { value: 'late', label: 'Late' },
+            ]}
+          />
+        </div>
       </div>
 
       {error ? (

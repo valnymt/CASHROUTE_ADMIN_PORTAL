@@ -153,11 +153,12 @@
   *::-webkit-scrollbar {
     width: 10px;
     height: 10px;
+    border-radius: 9999px;
   }
 
   *::-webkit-scrollbar-track {
     background: rgba(234, 230, 243, 0.4);
-    border-radius: 999px;
+    border-radius: 9999px;
     margin: 4px;
   }
 
@@ -165,7 +166,7 @@
     background: linear-gradient(180deg, rgba(114, 28, 184, 0.28) 0%, rgba(66, 24, 105, 0.3) 100%);
     border: 2px solid transparent;
     background-clip: padding-box;
-    border-radius: 999px;
+    border-radius: 9999px;
     transition: background 0.15s ease;
   }
 
@@ -183,6 +184,28 @@
     background: transparent;
   }
 
+  .filter-dropdown-menu::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  .filter-dropdown-menu::-webkit-scrollbar-track {
+    margin: 8px 0;
+    background: transparent;
+    border-radius: 9999px;
+  }
+
+  .filter-dropdown-menu::-webkit-scrollbar-thumb {
+    background: rgba(114, 28, 184, 0.35);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    border-radius: 9999px;
+  }
+
+  .filter-dropdown-menu::-webkit-scrollbar-thumb:hover {
+    background: rgba(114, 28, 184, 0.55);
+    background-clip: padding-box;
+  }
+
   /* Firefox */
   * {
     scrollbar-width: thin;
@@ -198,12 +221,13 @@
   .sidebar-scroll::-webkit-scrollbar-track {
     background: transparent;
     margin: 6px 0;
+    border-radius: 9999px;
   }
 
   .sidebar-scroll::-webkit-scrollbar-thumb {
     background: rgba(114, 28, 184, 0.22);
     border: 0;
-    border-radius: 999px;
+    border-radius: 9999px;
   }
 
   .sidebar-scroll::-webkit-scrollbar-thumb:hover {
