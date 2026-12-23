@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Badge, Button, ErrorBlock, FilterDropdown, LoadingBlock, PageHeader, SearchInput, StatusBadge } from '@/components/ui'
+import { Button, ErrorBlock, FilterDropdown, LoadingBlock, PageHeader, SearchInput, StatusBadge } from '@/components/ui'
 import { DataTable, RowLink } from '@/components/ui/DataTable'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { exportCsv, exportExcel } from '@/lib/export'
@@ -128,12 +128,12 @@ export default function History() {
             { header: 'Request', cell: (t) => <span className="font-bold">{t.id}</span>, className: 'text-left align-middle', primary: true },
             { header: 'Date', cell: (t) => fmtDate(t.date), className: 'text-left align-middle' },
             { header: 'Branch', cell: (t) => t.branchName, className: 'text-left align-middle' },
-            { header: 'Type', cell: (t) => <Badge tone={t.type === 'Deposit' ? 'periwinkle' : 'neutral'}>{t.type}</Badge>, className: 'text-left align-middle' },
+            { header: 'Type', cell: (t) => <StatusBadge status={t.type} />, className: 'text-left align-middle' },
             { header: 'Team', cell: (t) => t.teamName ?? 'Unassigned', className: 'text-left align-middle' },
             { header: 'Amount', cell: (t) => fmtMoney(t.amount, t.currency), className: 'text-left align-middle' },
             { header: 'Status', cell: t => <StatusBadge status={t.status} />, className: 'text-left align-middle' },
             { header: 'Duration', cell: t => { return t.durationMin === null ? '—' : `${t.durationMin} min` }, className: 'text-left align-middle' },
-            { header: 'Result', cell: t => { return t.onTime === null ? '—' : <Badge tone={t.onTime ? 'lime' : 'danger'}>{t.onTime ? 'On time' : 'Late'}</Badge> }, className: 'text-left align-middle' },
+            { header: 'Result', cell: t => { return t.onTime === null ? '—' : <StatusBadge status={t.onTime ? 'On time' : 'Late'} /> }, className: 'text-left align-middle' },
           ]}
           action={(t) => <RowLink onClick={() => openTrip(t)}>View details</RowLink>}
         />

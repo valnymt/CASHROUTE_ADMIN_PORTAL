@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Badge, Card, ErrorBlock, FilterDropdown, LoadingBlock, statusTone } from '@/components/ui'
+import { Card, ErrorBlock, FilterDropdown, LoadingBlock, StatusBadge } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { fmtAge, fmtDateTime } from '@/lib/format'
 import { api } from '@/services/api'
@@ -203,9 +203,7 @@ function Ticker({
             <>
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[13px] font-bold text-ink">{r.id}</p>
-                <Badge tone={stale ? 'amber' : statusTone(r.status)}>
-                  {stale ? 'GPS Stale' : r.status}
-                </Badge>
+                <StatusBadge status={stale ? 'GPS Stale' : r.status} />
               </div>
 
               <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px]">

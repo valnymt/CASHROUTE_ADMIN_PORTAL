@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Badge, ErrorBlock, FilterDropdown, LoadingBlock, PageHeader, SearchInput, StatusBadge } from '@/components/ui'
+import { ErrorBlock, FilterDropdown, LoadingBlock, PageHeader, SearchInput, StatusBadge } from '@/components/ui'
 import { DataTable, RowLink } from '@/components/ui/DataTable'
 import { fmtDay, fmtMoney } from '@/lib/format'
 import { portalApi } from '@/services/httpApi'
@@ -78,7 +78,7 @@ export default function Requests() {
           empty="No requests match these filters."
           columns={[
             { header: 'Request ID', cell: (r) => <span className="font-bold">{r.id}</span>, primary: true },
-            { header: 'Type', cell: (r) => <Badge tone={r.type === 'Deposit' ? 'periwinkle' : 'neutral'}>{r.type}</Badge> },
+            { header: 'Type', cell: (r) => <StatusBadge status={r.type} /> },
             { header: 'Branch', cell: (r) => branchShort(r.branchId) },
             { header: 'Amount', cell: (r) => fmtMoney(r.amount, r.currency) },
             { header: 'Requested for', cell: (r) => `${fmtDay(r.date)} · ${r.slot}` },

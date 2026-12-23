@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { IconMapPin, IconMenu } from '@/components/icons'
-import { Badge, Modal } from '@/components/ui'
+import { Modal, StatusBadge } from '@/components/ui'
 import { fmtDateTime } from '@/lib/format'
 import { portalApi } from '@/services/httpApi'
 import { useApi } from '@/store/data'
@@ -115,7 +115,7 @@ export default function Topbar({
                     {trip.id}
                   </p>
 
-                  <Badge tone="amber">GPS Stale</Badge>
+                  <StatusBadge status="GPS Stale" />
                 </div>
 
                 <p className="mt-0.5 text-[11px] text-ink-60">

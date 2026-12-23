@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { IconArrowLeft } from '@/components/icons'
-import { Badge, ErrorBlock, LoadingBlock, statusTone } from '@/components/ui'
+import { Badge, ErrorBlock, LoadingBlock, StatusBadge } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { fmtDate, fmtMoney, fmtTimeSec } from '@/lib/format'
 import { api } from '@/services/api'
@@ -48,7 +48,7 @@ export default function ReportDetail() {
         {backLink}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <h2 className="text-2xl font-bold tracking-tight text-ink">{trip.id}</h2>
-          <Badge tone={statusTone(status)}>{status}</Badge>
+          <StatusBadge status={status} />
           <span className="text-sm font-medium text-ink/75">{trip.type}</span>
         </div>
       </header>

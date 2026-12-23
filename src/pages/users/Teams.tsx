@@ -115,9 +115,9 @@ export default function Teams() {
                     {t.driverCount}/{t.minimum?.drivers} driver · {t.custodianCount}/{t.minimum?.custodians} custodians
                   </span>
                   {t.confirmed ? (
-                    <Badge tone={t.status === 'On trip' ? 'violet' : 'lime'}>{t.status}</Badge>
+                    <StatusBadge status={t.status} tone={t.status === 'On trip' ? 'violet' : 'lime'} />
                   ) : (
-                    <Badge tone="amber">Draft</Badge>
+                    <StatusBadge status="Draft" tone="amber" />
                   )}
                 </div>
                 <ul className="flex flex-1 flex-col gap-2">

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Badge, Card, ErrorBlock, FilterDropdown, KeyValue, LoadingBlock, Modal, PageHeader, SearchInput, statusTone } from '@/components/ui'
+import { Card, ErrorBlock, FilterDropdown, KeyValue, LoadingBlock, Modal, PageHeader, SearchInput, StatusBadge, statusTone } from '@/components/ui'
 import { DataTable } from '@/components/ui/DataTable'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { fmtDay, fmtIsoLocal, fmtTimeSec } from '@/lib/format'
@@ -122,7 +122,7 @@ export default function AuditTrail() {
 
 function EventBadge({ event }: { event: AuditEvent }) {
   const tone = event === 'Create' ? 'neutral' : event === 'In Transit' ? 'periwinkle' : statusTone(event)
-  return <Badge tone={tone}>{event}</Badge>
+  return <StatusBadge status={event} tone={tone} />
 }
 
 function Details({ log, users }: { log: AuditLog; users: User[] }) {

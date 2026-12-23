@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { IconArrowLeft, } from '@/components/icons'
 import RequestTimeline from '@/components/RequestTimeline'
-import { Avatar, Badge, Button, Card, Drawer, ErrorBlock, KeyValue, LoadingBlock, Modal, StatusBadge, Textarea } from '@/components/ui'
+import { Avatar, Button, Card, Drawer, ErrorBlock, KeyValue, LoadingBlock, Modal, StatusBadge, Textarea } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { fmtDate, fmtDateTime, fmtMoney } from '@/lib/format'
 import { branchScope } from '@/lib/scope'
@@ -123,7 +123,7 @@ export default function RequestDetail() {
           <Card title="Approval">
             <div className="flex items-center justify-between text-[13px]">
               <span className="text-ink-60">Status</span>
-              {r.status === 'Pending' ? <Badge tone="violet">Pending approval</Badge> : <StatusBadge status={r.status} />}
+              {r.status === 'Pending' ? <StatusBadge status={r.status} label="Pending approval" /> : <StatusBadge status={r.status} />}
             </div>
             <p className="mt-3 text-[11px] text-ink-60">
               Signed in as: {user?.name} · {isChecker ? 'Checker' : user?.role}

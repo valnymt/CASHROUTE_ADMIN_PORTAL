@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Badge, ErrorBlock, FilterDropdown, LoadingBlock, PageHeader, SearchInput, StatusBadge } from '@/components/ui'
+import { ErrorBlock, FilterDropdown, LoadingBlock, PageHeader, SearchInput, StatusBadge } from '@/components/ui'
 import { DataTable, RowLink } from '@/components/ui/DataTable'
 import { fmtAge, fmtDay, fmtMoney } from '@/lib/format'
 import { branchScope } from '@/lib/scope'
@@ -85,7 +85,7 @@ export default function Approvals() {
           empty={tab === 'pending' ? 'No requests waiting for approval.' : 'Nothing here yet.'}
           columns={[
             { header: 'Request ID', cell: (r) => <span className="font-bold">{r.id}</span>, primary: true },
-            { header: 'Type', cell: (r) => <Badge tone={r.type === 'Deposit' ? 'periwinkle' : 'neutral'}>{r.type}</Badge> },
+            { header: 'Type', cell: (r) => <StatusBadge status={r.type} /> },
             { header: 'Branch', cell: (r) => branchShort(r.branchId) },
             { header: 'Amount', cell: (r) => fmtMoney(r.amount, r.currency) },
             { header: 'Requested for', cell: (r) => `${fmtDay(r.date)} · ${r.slot}` },

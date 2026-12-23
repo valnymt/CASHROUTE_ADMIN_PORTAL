@@ -49,8 +49,8 @@ export function Card({
 type Variant = 'lime' | 'violet' | 'plum' | 'ghost' | 'danger' | 'danger-soft' | 'link'
 const variants: Record<Variant, string> = {
   lime: 'bg-lime text-ink shadow-lime hover:brightness-105',
-  violet: 'bg-gradient-to-r from-violet to-violet-2 text-white shadow-violet hover:brightness-110',
-  plum: 'bg-plum text-white shadow-plum hover:brightness-125',
+  violet: 'bg-gradient-to-r from-violet to-violet-2 text-white hover:brightness-110',
+  plum: 'bg-plum text-white hover:brightness-125',
   ghost: 'bg-white/70 border border-white/95 text-ink hover:bg-white',
   danger: 'bg-danger text-white hover:brightness-110',
   'danger-soft': 'bg-danger-12 border border-[rgba(229,72,77,0.4)] text-danger hover:bg-[rgba(229,72,77,0.18)]',
@@ -119,7 +119,7 @@ export function IconButton({
 
 /* ----------------------------------------------------------------- Badge */
 
-export type BadgeTone = 'lime' | 'violet' | 'neutral' | 'periwinkle' | 'amber' | 'danger' | 'plum'
+export type BadgeTone = 'lime' | 'violet' | 'neutral' | 'periwinkle' | 'amber' | 'danger' | 'plum' | 'deposit' | 'withdrawal'
 const badgeTones: Record<BadgeTone, string> = {
   lime: 'bg-lime text-ink shadow-glow-lime',
   violet: 'bg-violet text-white shadow-glow-violet',
@@ -128,6 +128,8 @@ const badgeTones: Record<BadgeTone, string> = {
   periwinkle: 'bg-periwinkle-18 text-plum',
   amber: 'bg-amber-16 text-amber',
   danger: 'bg-danger-12 text-danger',
+  deposit: 'bg-deposit text-ink',
+  withdrawal: 'bg-withdrawal text-white',
 }
 
 export function Badge({ tone = 'neutral', children, className }: { tone?: BadgeTone; children: ReactNode; className?: string }) {
@@ -167,6 +169,9 @@ export function statusTone(status: string): BadgeTone {
     case 'Cancelled':
       return 'amber'
     case 'Deposit':
+      return 'deposit'
+    case 'Withdrawal':
+      return 'withdrawal'
     case 'HQ':
     case 'Create':
       return 'periwinkle'
@@ -175,7 +180,22 @@ export function statusTone(status: string): BadgeTone {
   }
 }
 
-export const StatusBadge = ({ status }: { status: string }) => <Badge tone={statusTone(status)}>{status}</Badge>
+export const StatusBadge = ({
+  status,
+  tone: toneOverride,
+  label,
+}: {
+  status: string
+  tone?: BadgeTone
+  label?: ReactNode
+}) => {
+  const tone = toneOverride ?? statusTone(status)
+  return (
+    <Badge tone={tone} className="shadow-none">
+      {label ?? status}
+    </Badge>
+  )
+}
 
 /* ------------------------------------------------------------------ Chip */
 
