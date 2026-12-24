@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, ErrorBlock, FilterDropdown, LoadingBlock, PageHeader, SearchInput, StatusBadge } from '@/components/ui'
+import { IconDownload } from '@/components/icons'
 import { DataTable, RowLink } from '@/components/ui/DataTable'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { exportCsv, exportExcel } from '@/lib/export'
@@ -67,8 +68,12 @@ export default function History() {
       <PageHeader title="Trip History"
         subtitle={data && !loading ? `${rows.length} ${rows.length === 1 ? 'request' : 'requests'}` : undefined}
         actions={<>
-          <Button variant="ghost" size="sm" disabled={loading || !rows.length} onClick={() => exportRows('csv')}>Export CSV</Button>
-          <Button variant="ghost" size="sm" disabled={loading || !rows.length} onClick={() => exportRows('excel')}>Export Excel</Button>
+          <Button variant="ghost" disabled={loading || !rows.length} onClick={() => exportRows('csv')}>
+            <IconDownload className="size-4" /> Export CSV
+          </Button>
+          <Button variant="ghost" disabled={loading || !rows.length} onClick={() => exportRows('excel')}>
+            <IconDownload className="size-4" /> Export Excel
+          </Button>
         </>}
       />
       <div className="flex flex-col gap-3 rounded-2xl border border-ink-9 bg-white/75 p-3">
